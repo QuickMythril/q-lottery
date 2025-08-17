@@ -21,8 +21,13 @@ function App() {
         {t('core:using_theme', { postProcess: 'capitalizeFirstChar' })}{' '}
         {theme === EnumTheme.DARK ? 'Dark' : 'Light'}
       </Typography>
+      <div style={{marginTop: 16}}>
+        <DeployLottery />
+      </div>
     </>
   );
 }
+
+import DeployLottery from './features/lottery/DeployLottery';
 
 export default App;

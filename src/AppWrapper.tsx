@@ -15,6 +15,7 @@ export const AppWrapper = () => {
           authenticateOnMount: true,
         },
         publicSalt: publicSalt,
+        appName: "Q-Lottery"
       }}
     >
       <Layout />

@@ -61,3 +61,24 @@ The setup includes modularized translation files (namespaces), language detectio
 Files with translation are in `src/i18n/locales/<locale>` folder.
 
 `core` namespace is already present and active.
+
+
+## Q-Lottery MVP Notes
+
+1) Replace `LOTTERY_CODE_BYTES_BASE64` in `src/lib/lottery/code.ts` with your precompiled Lottery AT bytes (Base64). Keep its SHA-256 in the README for audit.
+2) Configure AT creation endpoint via `VITE_AT_CREATE_URL` (defaults to `/at/create`).
+3) Open inside Qortal so `window.qortalRequest` is available for `DEPLOY_AT`.
+4) Form validates: 10 ≤ minutes ≤ 43200, 0.01 ≤ min QORT ≤ 1000.
+
+
+### DEPLOY_AT fields (recommended defaults)
+- **name** (≤200): default `Q-Lottery <duration>`.
+- **description** (≤2000): short explanation of min entry & window.
+- **tags** (≤200): `q-lottery, lottery, at` (comma-separated).
+- **creationBytes**: from `/at/create` (text/plain or JSON).
+- **amount**: QORT to fund the AT on creation (commonly `0.2`).
+- **assetId**: `0` for QORT.
+- **type** (≤200): canonical `lottery` (used for search/grouping).
+
+API:
+- **POST /at/create** → returns **text/plain** by default (creation bytes), app also accepts JSON `{ creationBytes: string }`.
