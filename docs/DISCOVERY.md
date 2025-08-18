@@ -1,16 +1,11 @@
-# Discovering Lotteries
+# Discovery (byfunction only)
 
-Two approaches:
+We use the node endpoint:
+```
+GET /at/byfunction/{codeHash}?limit=...&offset=...
+```
+- Canonical code hash (GA2): Base58(SHA‑256(code)).
+- We page forward until exhausted.
+- We **do not** backfill via /transactions/search (trade ATs flood results).
 
-1. **Direct Qortal Core** (what we use by default):
-   - `/transactions/search?txType=DEPLOY_AT&confirmationStatus=CONFIRMED&limit=N&reverse=true`
-   - Filter where `aTType === "LOTTERY"`
-   - For each, GET `/at/{aTAddress}`
-   - Map to UI:
-     - Active vs Ended from `isFinished`
-     - **Failed** if `hadFatalError: true`
-
-2. **Helper Endpoints** (optional, if you build an indexer):
-   - `/at/lottery/active`, `/at/lottery/history`, `/at/lottery/:addr`
-
-Our adapter binds `fetch` to the Hub’s `window` to avoid “Illegal invocation” and gracefully handles non‑JSON responses.
+If we later include alt‑hash historical ATs, add those hashes to a read‑only list and fetch in parallel.

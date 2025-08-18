@@ -1,8 +1,8 @@
-# Changelog (M1)
+# Changelog
 
-- Added real historical LOTTERY `codeBytes` (Base64) with SHA‑256.
-- Reworked `dataBytes` to mirror Lottery.java (u64 indices; big‑endian; seeded fields).
-- Added Base64 env‑first loader + helpers (`readLotteryCodeBytesBase64`, `hasRealCodeBytes`).
-- Bound fetcher to Hub `window` to fix “Illegal invocation” errors.
-- Discover view: Active/History lists wired against Core; History flags **failed** via AT details.
-- Tests: coverage for bytes layout, code extraction from chain, adapters, and fetcher binding.
+## 2025-08-18
+- Switch to **GA2 canonical** code bytes; removed env loader.
+- Added bridges: `dataBytesBridge`, `apiBridge`, `metaBridge`.
+- Discovery set to **byfunction‑only** (GA2); lists restored on Deploy page.
+- Scripts: decode/extract/hash tools; docs updated (code hash, discovery, tests).
+- Deployed AT `ANMewBe1Hbh5sTCysmxx43pWKzN3fb5K4B` (sleeping/open). Previous test non‑GA2 marked failed.
