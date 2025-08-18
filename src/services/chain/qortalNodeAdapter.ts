@@ -1,7 +1,8 @@
+// src/services/chain/qortalNodeAdapter.ts
 import type { ChainLotteryAdapter, RawLottery } from './lotteryAdapter'
 import { normalize, toDetails } from './lotteryAdapter'
-
-type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+import type { FetchLike } from '../http/fetcher'
+import { getBoundFetch } from '../http/fetcher'
 
 export type QortalNodeAdapterOptions = {
   baseUrl?: string
@@ -18,8 +19,7 @@ function join(base: string, path: string) {
 
 function parseMinQort(tags?: string, description?: string): number | undefined {
   if (tags) {
-    const trimmed = tags.trim()
-    const n = Number(trimmed)
+    const n = Number(String(tags).trim())
     if (!Number.isNaN(n) && Number.isFinite(n)) return n
   }
   if (description) {
@@ -46,6 +46,7 @@ type AtDetails = {
   creation?: number
   isFinished?: boolean
   isSleeping?: boolean
+  hadFatalError?: boolean
 }
 
 export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
@@ -55,16 +56,16 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
 
   constructor(opts?: QortalNodeAdapterOptions) {
     this.baseUrl = opts?.baseUrl ?? ''
-    this.fetcher = (opts?.fetchImpl ?? (globalThis.fetch as any)) as FetchLike
+    this.fetcher = getBoundFetch(opts?.fetchImpl)
     this.defaultLimit = opts?.limit ?? 200
   }
 
   private async getJson<T>(url: string): Promise<T> {
     const res = await this.fetcher(url)
     if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`)
-    const ct = res.headers?.get ? (res.headers.get('content-type') || '') : ''
-    if (ct.includes('application/json')) return await res.json() as T
-    const text = await res.text()
+    const ct = (res as any).headers?.get ? ((res as any).headers.get('content-type') || '') : ''
+    if (ct.includes('application/json')) return await (res as any).json() as T
+    const text = await (res as any).text()
     try { return JSON.parse(text) as T } catch {
       throw new Error('Unexpected response: not JSON')
     }
@@ -79,20 +80,17 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
 
   private async fetchAt(addr: string): Promise<AtDetails | null> {
     const url = join(this.baseUrl, `/at/${addr}`)
-    try {
-      return await this.getJson<AtDetails>(url)
-    } catch {
-      return null
-    }
+    try { return await this.getJson<AtDetails>(url) } catch { return null }
   }
 
-  private async hydrate(raw: Tx): Promise<RawLottery | null> {
+  private async hydrate(raw: Tx): Promise<RawLottery & { failed?: boolean } | null> {
     const d = await this.fetchAt(raw.aTAddress)
     const minQort = parseMinQort(raw.tags, raw.description)
     const startedAt = d?.creation ?? raw.timestamp
     const ended = d?.isFinished === true
+    const failed = d?.hadFatalError === true
     const endsAt = ended ? (startedAt ?? Date.now() - 1) : undefined
-    const obj: RawLottery = {
+    const obj: RawLottery & { failed?: boolean } = {
       atAddress: raw.aTAddress,
       name: raw.name,
       minQort: typeof minQort === 'number' ? minQort : undefined,
@@ -100,32 +98,40 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
       startedAt,
       endsAt,
       tags: raw.tags ? [raw.tags] : undefined,
-      description: raw.description
-    }
+      description: raw.description,
+      failed
+    } as any
     return obj
   }
 
   async listActiveLotteries() {
     const txs = await this.fetchRecentDeploys()
     const raws = await Promise.all(txs.map((t) => this.hydrate(t)))
-    const items = (raws.filter(Boolean) as RawLottery[]).map(normalize)
-    return items.filter((it) => it.status !== 'ended')
+    const valid = (raws.filter(Boolean) as (RawLottery & { failed?: boolean })[])
+    const items = valid.map((r) => {
+      const it = normalize(r)
+      return { ...it, failed: r.failed }
+    })
+    return items.filter((it) => it.status !== 'ended' && !it.failed)
   }
 
   async listHistoricalLotteries(opts?: { limit?: number; cursor?: string }) {
     const txs = await this.fetchRecentDeploys(opts?.limit)
     const raws = await Promise.all(txs.map((t) => this.hydrate(t)))
-    const items = (raws.filter(Boolean) as RawLottery[]).map(normalize)
-    return { items: items.filter((it) => it.status === 'ended'), nextCursor: undefined }
+    const valid = (raws.filter(Boolean) as (RawLottery & { failed?: boolean })[])
+    const items = valid.map((r) => {
+      const it = normalize(r)
+      return { ...it, failed: r.failed }
+    })
+    return { items: items.filter((it) => it.status === 'ended' || it.failed), nextCursor: undefined }
   }
 
   async getLotteryDetails(atAddress: string) {
     const d = await this.fetchAt(atAddress)
     if (!d) return null
-    const raw: RawLottery = {
-      atAddress,
-      startedAt: d.creation,
-    }
-    return toDetails(raw)
+    const raw: RawLottery = { atAddress, startedAt: d.creation }
+    const det = toDetails(raw)
+    ;(det as any).failed = d.hadFatalError === true
+    return det
   }
 }

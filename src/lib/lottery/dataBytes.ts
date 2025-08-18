@@ -1,67 +1,77 @@
 // src/lib/lottery/dataBytes.ts
-// Build dataBytes for the Lottery AT (CIYAM AT v2). Big-endian 64-bit words.
-export const VALUE_SIZE = 8;
+export type BuildParams = { sleepMinutes: number; minimumQort: number }
 
-// Data layout (word indices)
-export const addrSleepMinutes = 0;
-export const addrMinimumAmount = 1;
-export const addrCurrentAddressByteLength = 12;
-export const addrPaymentTxnType = 16;
-export const addrBestDistance = 23; // spans 23..26 (4 words)
-export const addrDataSegmentByteLength = 32;
+export const VALUE_SIZE = 8 // bytes per u64
+export const WORD_SIZE = VALUE_SIZE // alias for tests expecting WORD_SIZE
 
-export const TOTAL_WORDS = 33; // 33 * 8 = 264 bytes
+export const addrSleepMinutes = 0
+export const addrMinimumAmount = 1
+// const addrSleepUntilTimestamp = 2
+// const addrSleepUntilHeight = 3
+// const addrWinningValue = 4 // +0..+3
+// const addrCurrentAddress = 8 // +0..+3 (32 bytes)
+const addrCurrentAddressByteLength = 12
+// const addrLastTxnTimestamp = 13
+// const addrResult = 14
+// const addrTxnType = 15
+const addrPaymentTxnType = 16
+// const addrPaymentAmount = 17
+// const addrNumberOfEntries = 18
+// const addrCurrentDistance = 19 // +0..+3
+const addrBestDistance = 23    // +0..+3
+// const addrBestAddress = 27     // +0..+3
+// const addrZero = 31
+export const addrDataSegmentByteLength = 32
 
-function setU64BE(view: DataView, byteOffset: number, value: bigint) {
-  // Writes unsigned 64-bit big-endian
-  const hi = Number((value >> 32n) & 0xFFFFFFFFn);
-  const lo = Number(value & 0xFFFFFFFFn);
-  view.setUint32(byteOffset + 0, hi, false);
-  view.setUint32(byteOffset + 4, lo, false);
-}
+const TOTAL_U64_WORDS = addrDataSegmentByteLength + 1 // inclusive
+
+const U64_MAX = (2n ** 64n) - 1n
 
 export function qortToAtoms(qort: number): bigint {
-  return BigInt(Math.round(qort * 1e8));
+  if (!Number.isFinite(qort)) throw new Error('invalid minimumQort')
+  const atoms = Math.round(qort * 1e8)
+  return BigInt(atoms)
 }
 
-export function buildLotteryDataBytes(params: {
-  sleepMinutes: number;          // 10 .. 43200
-  minimumQort: number;           // 0.01 .. 1000
-}): Uint8Array {
-  if (!Number.isFinite(params.sleepMinutes) || params.sleepMinutes < 10 || params.sleepMinutes > 43200) {
-    throw new Error("sleepMinutes must be between 10 and 43200 (minutes).");
+function setU64BE(view: DataView, wordIndex: number, v: bigint) {
+  const offset = wordIndex * VALUE_SIZE
+  // @ts-ignore
+  view.setBigUint64(offset, v & U64_MAX, false)
+}
+
+export function buildLotteryDataBytes({ sleepMinutes, minimumQort }: BuildParams): Uint8Array {
+  if (!Number.isInteger(sleepMinutes) || sleepMinutes < 10 || sleepMinutes > 43200) {
+    throw new Error('sleepMinutes out of range (10..43200)')
   }
-  if (!Number.isFinite(params.minimumQort) || params.minimumQort < 0.01 || params.minimumQort > 1000) {
-    throw new Error("minimumQort must be between 0.01 and 1000.");
+  if (!(minimumQort > 0) || minimumQort < 0.01 || minimumQort > 1000) {
+    throw new Error('minimumQort out of range (0.01..1000)')
   }
 
-  const buf = new ArrayBuffer(TOTAL_WORDS * VALUE_SIZE);
-  const view = new DataView(buf);
+  const buf = new ArrayBuffer(TOTAL_U64_WORDS * VALUE_SIZE)
+  const view = new DataView(buf)
 
   // Inputs
-  setU64BE(view, addrSleepMinutes * VALUE_SIZE, BigInt(params.sleepMinutes));
-  setU64BE(view, addrMinimumAmount * VALUE_SIZE, qortToAtoms(params.minimumQort));
+  setU64BE(view, addrSleepMinutes, BigInt(sleepMinutes))
+  setU64BE(view, addrMinimumAmount, qortToAtoms(minimumQort))
 
-  // Constants
-  setU64BE(view, addrCurrentAddressByteLength * VALUE_SIZE, BigInt(addrCurrentAddressByteLength * VALUE_SIZE)); // 96
-  setU64BE(view, addrPaymentTxnType * VALUE_SIZE, 0n); // PAYMENT = 0
-  // bestDistance = 0xFF..FF (4 words)
-  for (let i = 0; i < 4; i++) {
-    setU64BE(view, (addrBestDistance + i) * VALUE_SIZE, 0xFFFFFFFFFFFFFFFFn);
-  }
-  // total data bytes
-  setU64BE(view, addrDataSegmentByteLength * VALUE_SIZE, BigInt(TOTAL_WORDS * VALUE_SIZE));
+  // Current address byte length (in bytes) = index * 8
+  setU64BE(view, addrCurrentAddressByteLength, BigInt(addrCurrentAddressByteLength * VALUE_SIZE))
 
-  return new Uint8Array(buf);
+  // Payment transaction type constant (2)
+  setU64BE(view, addrPaymentTxnType, 2n)
+
+  // Best distance seeded to 0xFF.. for four u64 words
+  for (let i = 0; i < 4; i++) setU64BE(view, addrBestDistance + i, U64_MAX)
+
+  // Data segment total byte length
+  setU64BE(view, addrDataSegmentByteLength, BigInt(TOTAL_U64_WORDS * VALUE_SIZE))
+
+  return new Uint8Array(buf)
 }
 
-export function toBase64(u8: Uint8Array): string {
-  if (typeof window !== "undefined" && 'btoa' in window) {
-    let bin = "";
-    u8.forEach(b => bin += String.fromCharCode(b));
-    return btoa(bin);
-  }
-  // Node
+export function toBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64')
+  let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i])
   // @ts-ignore
-  return Buffer.from(u8).toString("base64");
+  return btoa(s)
 }

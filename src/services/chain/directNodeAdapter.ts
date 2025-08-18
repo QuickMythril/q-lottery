@@ -1,7 +1,7 @@
 import type { ChainLotteryAdapter } from './lotteryAdapter'
 import { normalize, toDetails } from './lotteryAdapter'
-
-type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+import type { FetchLike } from '../http/fetcher'
+import { getBoundFetch } from '../http/fetcher'
 
 export type DirectNodeAdapterOptions = {
   baseUrl?: string
@@ -30,9 +30,9 @@ function join(base: string, path: string) {
 async function getJson<T>(fetcher: FetchLike, url: string): Promise<T> {
   const res = await fetcher(url)
   if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`)
-  const ct = res.headers?.get ? (res.headers.get('content-type') || '') : ''
-  if (ct.includes('application/json')) return await res.json() as T
-  const text = await res.text()
+  const ct = (res as any).headers?.get ? ((res as any).headers.get('content-type') || '') : ''
+  if (ct.includes('application/json')) return await (res as any).json() as T
+  const text = await (res as any).text()
   try { return JSON.parse(text) as T } catch {
     throw new Error('Unexpected response: not JSON')
   }
@@ -46,7 +46,7 @@ export class DirectNodeLotteryAdapter implements ChainLotteryAdapter {
 
   constructor(opts?: DirectNodeAdapterOptions) {
     this.baseUrl = opts?.baseUrl ?? ''
-    this.fetcher = (opts?.fetchImpl ?? (globalThis.fetch as any)) as FetchLike
+    this.fetcher = getBoundFetch(opts?.fetchImpl)
     this.q = opts?.queryParams ?? {}
     this.endpoints = {
       active: opts?.endpoints?.active ?? DEFAULT_ENDPOINTS.active,
