@@ -17,3 +17,12 @@
 - [ ] **Presets** (24h/2.5; 7d/5.2), **seed pot** toggle.
 - [ ] **Internationalization** (strings and numeric formats).
 - [ ] **Historical alt‑hash support** (optional read‑only view).
+
+
+## Creator/Entries/Pot/Winner (v1.1)
+
+- Show **creator** (deployer) on Active & History.
+- Show **entries count** from AT data (index 18).
+- Show **current pot** while open; **final payout** and **winner** when closed.
+- Add **You’re in** badge for authenticated users who have entered; disable duplicate entry UI.
+

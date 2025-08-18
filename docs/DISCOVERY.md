@@ -1,11 +1,19 @@
-# Discovery (byfunction only)
+# Discovery (updated)
 
-We use the node endpoint:
-```
-GET /at/byfunction/{codeHash}?limit=...&offset=...
-```
-- Canonical code hash (GA2): Base58(SHA‑256(code)).
-- We page forward until exhausted.
-- We **do not** backfill via /transactions/search (trade ATs flood results).
+## UI enrichment
+Use the composition factory to enrich a list item with creator, entries, pot, payout/winner, and userEntered:
 
-If we later include alt‑hash historical ATs, add those hashes to a read‑only list and fetch in parallel.
+```ts
+import { createUiEnricher } from '@/features/discover/createUiEnricher'
+import { fetchJson } from '@/services/http/fetcher'
+import { getQortBalance } from '@/services/qortal/balance'
+
+const enrichForUi = createUiEnricher({ fetchJson, getBalance: getQortBalance })
+const derived = await enrichForUi({ atAddress, cutoffTimestampMs, userAddress })
+// merge into item and render creator/entries/pot/winner + "You're in" badge
+```
+
+For formatting min entry and end time:
+```ts
+import { formatMinEntryQort, formatEndsAt } from '@/features/discover/presenters'
+```

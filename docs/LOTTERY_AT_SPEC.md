@@ -58,3 +58,22 @@ The AT `codeBytes` used by historical LOTTERY deployments are bundled in `src/li
 ## Entries
 
 Entrants send **exactly** `minimumQort` QORT to the AT address during the window. Over‑paying or multiple payments **do not** increase odds. The AT will select a winner based on distance‑to‑hash after cutoff and pay the pot.
+
+## Visible fields to surface in UI (v1.1 additions)
+
+These fields are already in the data segment or inferable from chain data. We will display them in **Active** and **History** views:
+
+- **Creator** — The deployer address of the AT. Source of truth: the `DEPLOY_AT` transaction that created the AT (`creatorAddress`). Fetch via:
+  - `/transactions/search?txType=DEPLOY_AT&confirmationStatus=CONFIRMED&aTAddress=<addr>&limit=1&reverse=true`
+- **Number of entries** — `numberOfEntries` (u64 index 18). Read from `/at/{addr}` data segment.
+- **Current best/winner address** — `bestAddress` (u64 indices 27..30). While running, this is the *current best*; when finished, this is the final **winner**.
+- **Pot / payout amount** — While active, *pot* equals the AT's current on-chain balance (sum of valid incoming payments since creation minus dust below minimum). When finished, *payout* is the final AT balance sent to `bestAddress`.
+  - Practical fetch:
+    - Active: `/at/{addr}` often includes `balance`. If not, derive by summing `PAYMENT` txns to the AT since creation, filtering `amount >= minimumAmountAtoms`.
+    - Historical: find the final outgoing `PAYMENT` from AT to a user address at finish time; that `amount` is the **payout**.
+- **User-entered flag** — Not stored on AT. For the authenticated user, check if there exists at least one qualifying `PAYMENT` by them to the AT **before** `endsAt`. Multiple entries **do not** increase odds.
+
+### Notes
+
+- **Duplicates don’t improve odds.** The VM logic increments `numberOfEntries` once per valid *unique entrant address* by tracking best distance per sender; additional payments from the same sender do not change the winner selection, though they do increase the pot. Encourage users to send **exactly the minimum**.
+- **Unsigned comparisons.** Distance comparisons are unsigned 256-bit semantics across the four u64s.
