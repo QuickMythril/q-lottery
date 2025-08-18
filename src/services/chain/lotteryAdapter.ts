@@ -1,21 +1,67 @@
 import type { LotteryListItem, LotteryDetails } from '../../models/lottery'
+import { isActive } from '../../utils/time'
+import { generateDefaultName, generateDescription } from '../../lib/lottery/meta'
 
-// Adapter interface to decouple UI from data source (node, indexer, QDN)
 export interface ChainLotteryAdapter {
   listActiveLotteries(): Promise<LotteryListItem[]>
   listHistoricalLotteries(opts?: { limit?: number; cursor?: string }): Promise<{ items: LotteryListItem[]; nextCursor?: string }>
   getLotteryDetails(atAddress: string): Promise<LotteryDetails | null>
 }
 
-// Primary implementation placeholder (direct node). Replace method bodies in M1.
-export class DirectNodeLotteryAdapter implements ChainLotteryAdapter {
+// Raw shape is deliberately generic; backends can map to this minimal contract
+export type RawLottery = {
+  atAddress: string
+  name?: string
+  minQort?: number
+  windowMinutes?: number
+  startedAt?: number // ms
+  endsAt?: number // ms
+  tags?: string[]
+  description?: string
+}
+
+export function normalize(raw: RawLottery): LotteryListItem {
+  const name = raw.name ?? generateDefaultName(raw.windowMinutes ?? 0)
+  const minQort = raw.minQort ?? 0
+  const windowMinutes = raw.windowMinutes ?? 0
+  const status = isActive(Date.now(), raw.startedAt, raw.endsAt)
+  return {
+    atAddress: raw.atAddress,
+    name,
+    type: 'LOTTERY',
+    minQort,
+    windowMinutes,
+    startedAt: raw.startedAt,
+    endsAt: raw.endsAt,
+    status,
+    tags: raw.tags
+  }
+}
+
+export function toDetails(raw: RawLottery): LotteryDetails {
+  const base = normalize(raw)
+  const description = raw.description ?? generateDescription(base.minQort)
+  return { ...base, description }
+}
+
+// In-memory adapter useful for tests and local dev
+export class InMemoryLotteryAdapter implements ChainLotteryAdapter {
+  private active: RawLottery[]
+  private history: RawLottery[]
+  constructor(params?: { active?: RawLottery[]; history?: RawLottery[] }) {
+    this.active = params?.active ?? []
+    this.history = params?.history ?? []
+  }
   async listActiveLotteries(): Promise<LotteryListItem[]> {
-    return []
+    return this.active.map(normalize)
   }
-  async listHistoricalLotteries(_opts?: { limit?: number; cursor?: string }): Promise<{ items: LotteryListItem[]; nextCursor?: string }> {
-    return { items: [], nextCursor: undefined }
+  async listHistoricalLotteries(opts?: { limit?: number; cursor?: string }): Promise<{ items: LotteryListItem[]; nextCursor?: string }> {
+    const limit = opts?.limit ?? this.history.length
+    const items = this.history.slice(0, limit).map(normalize)
+    return { items, nextCursor: undefined }
   }
-  async getLotteryDetails(_atAddress: string): Promise<LotteryDetails | null> {
-    return null
+  async getLotteryDetails(atAddress: string): Promise<LotteryDetails | null> {
+    const raw = [...this.active, ...this.history].find(x => x.atAddress === atAddress)
+    return raw ? toDetails(raw) : null
   }
 }

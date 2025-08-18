@@ -82,3 +82,4 @@ Files with translation are in `src/i18n/locales/<locale>` folder.
 
 API:
 - **POST /at/create** → returns **text/plain** by default (creation bytes), app also accepts JSON `{ creationBytes: string }`.
+\n\n> Note: The app now prefers `VITE_LOTTERY_CODE_BYTES_BASE64`. If absent, a banner warns and Create/Deploy are disabled.\n
