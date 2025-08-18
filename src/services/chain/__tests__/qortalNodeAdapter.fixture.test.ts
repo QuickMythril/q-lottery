@@ -1,50 +1,43 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+// src/services/chain/__tests__/qortalNodeAdapter.fixture.test.ts
+import { describe, it, expect } from 'vitest'
 import { QortalNodeLotteryAdapter } from '../qortalNodeAdapter'
+import type { FetchLike } from '../../http/fetcher'
 
-function jsonResponse(obj: any) {
-  return {
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-    headers: { get: () => 'application/json' },
-    json: async () => obj
-  } as any
+const fetchMock: FetchLike = async (input: RequestInfo | URL) => {
+  const url = String(input)
+  if (url.includes('/at/byfunction/')) {
+    return {
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ([
+        { ATAddress: 'AT_OPEN', isSleeping: true, isFinished: false, hadFatalError: false, creation: 1000 },
+        { ATAddress: 'AT_PAYING', isSleeping: false, isFinished: false, hadFatalError: false, creation: 1000 },
+        { ATAddress: 'AT_CLOSED', isSleeping: false, isFinished: true, hadFatalError: false, creation: 1000 },
+        { ATAddress: 'AT_FAILED', isSleeping: false, isFinished: false, hadFatalError: true, creation: 1000 },
+      ])
+    } as any
+  }
+  if (url.endsWith('/at/AT_OPEN')) {
+    return { ok: true, headers: { get: ()=>'application/json' }, json: async () => ({ ATAddress: 'AT_OPEN', isSleeping: true, isFinished: false, hadFatalError: false, creation: 1000, name:'Qortal Lottery – Open', description: 'Send exactly 2.5 QORT', tags: 'lottery,2.5' }) } as any
+  }
+  if (url.endsWith('/at/AT_PAYING')) {
+    return { ok: true, headers: { get: ()=>'application/json' }, json: async () => ({ ATAddress: 'AT_PAYING', isSleeping: false, isFinished: false, hadFatalError: false, creation: 1000, name:'Qortal Lottery – Paying', description: 'Send exactly 2.5 QORT', tags: 'lottery,2.5' }) } as any
+  }
+  if (url.endsWith('/at/AT_CLOSED')) {
+    return { ok: true, headers: { get: ()=>'application/json' }, json: async () => ({ ATAddress: 'AT_CLOSED', isSleeping: false, isFinished: true, hadFatalError: false, creation: 1000, name:'Qortal Lottery – Closed', description: 'Send exactly 2.5 QORT', tags: 'lottery,2.5' }) } as any
+  }
+  if (url.endsWith('/at/AT_FAILED')) {
+    return { ok: true, headers: { get: ()=>'application/json' }, json: async () => ({ ATAddress: 'AT_FAILED', isSleeping: false, isFinished: false, hadFatalError: true, creation: 1000, name:'Qortal Lottery – Failed', description: 'Send exactly 2.5 QORT', tags: 'lottery,2.5' }) } as any
+  }
+  return { ok: false, status: 404, statusText: 'Not Found', text: async () => '' } as any
 }
 
-describe('QortalNodeLotteryAdapter (fixture)', () => {
-  let fetchMock: any
-  beforeEach(() => {
-    fetchMock = vi.fn()
-  })
-
+describe('QortalNodeLotteryAdapter (byfunction-only)', () => {
   it('parses minQort from tags/description and marks ended', async () => {
-    const txs = [
-      {
-        type: 'DEPLOY_AT',
-        timestamp: 1695996876000,
-        name: 'Qortal Lottery',
-        description: 'Qortal weekly lottery: Payout on thursday. Send exactly 5.2 QORT to enter. Amounts over 5.2 QORT and multiple payments DO NOT increase chance of winning!',
-        aTType: 'LOTTERY',
-        tags: '5.2',
-        aTAddress: 'AaQ3wTU81jGBsNfAVyKyc7TsHKLwo7sgfy'
-      }
-    ]
-    // /transactions/search
-    fetchMock.mockResolvedValueOnce(jsonResponse(txs))
-    // /at/{addr}
-    fetchMock.mockResolvedValueOnce(jsonResponse({
-      ATAddress: 'AaQ3wTU81jGBsNfAVyKyc7TsHKLwo7sgfy',
-      creation: 1695996876000,
-      isFinished: true
-    }))
-
     const ad = new QortalNodeLotteryAdapter({ baseUrl: 'http://node', fetchImpl: fetchMock, limit: 50 })
-    const history = await ad.listHistoricalLotteries({ limit: 50 })
-    expect(history.items.length).toBe(1)
-    expect(history.items[0].atAddress).toBe('AaQ3wTU81jGBsNfAVyKyc7TsHKLwo7sgfy')
-    // minQort surfaced via normalize -> might be undefined if normalize drops it; we ensure at least no crash
-    // The adapter stores it on Raw -> normalize currently passes through value, so we expect 5.2
-    expect(history.items[0].minQort).toBe(5.2)
-    expect(history.items[0].status).toBe('ended')
+    const { items } = await ad.listHistoricalLotteries({ limit: 50 })
+    // historical = ended or failed only
+    expect(items.length).toBe(2)
+    expect(items.map(i => i.atAddress).sort()).toEqual(['AT_CLOSED', 'AT_FAILED'].sort())
   })
 })

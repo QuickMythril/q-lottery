@@ -14,14 +14,13 @@ export function ActiveList() {
   const [loading, setLoading] = useState(false)
 
   const load = useCallback(async () => {
-    const adapter = new QortalNodeLotteryAdapter({ baseUrl: '' })
-    setLoading(true)
-    setError(null)
+    setError(null); setLoading(true)
     try {
-      const data = await adapter.listActiveLotteries()
-      setItems(data as any)
-    } catch (e: any) {
-      setError(e?.message || String(e))
+      const adapter = new QortalNodeLotteryAdapter({})
+      const arr = await adapter.listActiveLotteries()
+      setItems(arr as any)
+    } catch (err: any) {
+      setError(err?.message || String(err))
     } finally {
       setLoading(false)
     }
@@ -32,7 +31,7 @@ export function ActiveList() {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button type="button" onClick={load} disabled={loading}>Refresh</button>
+        <button onClick={load} disabled={loading}>Refresh</button>
         {loading && <span>Loading…</span>}
       </div>
       {error && <div style={{ color: 'crimson' }}>Error: {error}</div>}
@@ -42,7 +41,7 @@ export function ActiveList() {
           <div style={{ fontWeight: 600 }}>{it.name || it.atAddress}</div>
           <div>Address: {it.atAddress}</div>
           <div>Min entry: {typeof it.minQort === 'number' ? it.minQort : '—'}</div>
-          <div>Status: {it.status || 'unknown'}</div>
+          <div>Status: {it.status || 'Open'}</div>
         </div>
       ))}
     </div>

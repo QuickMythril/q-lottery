@@ -31,52 +31,44 @@ export function HistoryList() {
   const [items, setItems] = useState<Item[]>(getFixtures(fixturesEnabled))
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showFailed, setShowFailed] = useState(false)
 
   const load = useCallback(async () => {
-    const adapter = new QortalNodeLotteryAdapter({ baseUrl: '' })
-    setLoading(true)
-    setError(null)
+    setError(null); setLoading(true)
     try {
-      const data = await adapter.listHistoricalLotteries({ limit: 200 })
-      const fromNode = (data.items as any) as Item[]
-      const seeded = getFixtures(fixturesEnabled)
-      const base = (fromNode.length === 0 && seeded.length ? seeded : fromNode)
-
-      // Enrich with 'failed' by checking AT details
-      const enriched = await Promise.all(base.map(async (it) => {
-        try {
-          const det = await adapter.getLotteryDetails(it.atAddress)
-          const failed = (det as any)?.failed === true
-          return { ...it, failed }
-        } catch {
-          return it
-        }
-      }))
-
-      setItems(enriched)
-    } catch (e: any) {
-      setError(e?.message || String(e))
+      const adapter = new QortalNodeLotteryAdapter({})
+      const { items } = await adapter.listHistoricalLotteries({ limit: 500 })
+      setItems(items as any)
+    } catch (err: any) {
+      setError(err?.message || String(err))
     } finally {
       setLoading(false)
     }
-  }, [fixturesEnabled])
+  }, [])
 
   useEffect(() => { load() }, [load])
+
+  const failedCount = useMemo(() => items.filter(i => i.failed).length, [items])
+  const visible = useMemo(() => items.filter(i => showFailed ? true : !i.failed), [items, showFailed])
 
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button type="button" onClick={load} disabled={loading}>Refresh</button>
+        <button onClick={load} disabled={loading}>Refresh</button>
+        {!loading && !error && failedCount > 0 && (
+          <button onClick={() => setShowFailed(v => !v)}>
+            {showFailed ? 'Hide Failed' : `Show Failed (${failedCount})`}
+          </button>
+        )}
         {loading && <span>Loading…</span>}
-        {fixturesEnabled && <span style={{ fontSize: 12, color: '#6b7280' }}>(fixtures on)</span>}
       </div>
       {error && <div style={{ color: 'crimson' }}>Error: {error}</div>}
-      {!loading && !error && items.length === 0 && <div>No historical lotteries.</div>}
-      {items.map((it) => {
-        const status = it.failed ? 'failed' : (it.status || 'unknown')
+      {!loading && !error && visible.length === 0 && <div>No historical lotteries.</div>}
+      {visible.map((it) => {
+        const status = it.failed ? 'Failed' : (it.status || 'Closed')
         return (
           <div key={it.atAddress} style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 8 }}>
-            <div style={{ fontWeight: 600 }}>{it.name || it.atAddress}</div>
+            <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{it.name || it.atAddress}</div>
             <div>Address: {it.atAddress}</div>
             <div>Min entry: {typeof it.minQort === 'number' ? it.minQort : '—'}</div>
             <div>Status: {status}</div>

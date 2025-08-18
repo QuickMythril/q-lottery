@@ -1,204 +1,121 @@
 // src/features/lottery/DeployLottery.tsx
-import React, { useEffect, useMemo, useState } from "react"
-import { Box, Button, Paper, Stack, TextField, Typography, Divider, Collapse, FormControlLabel, Switch } from "@mui/material"
-import { Banner } from "../../components/Banner"
-import { CopyField } from "../../components/CopyField"
-import { buildLotteryDataBytes, toBase64 } from "../../lib/lottery/dataBytes"
-import { createCreationBytes } from "../../lib/lottery/api"
-import { deployAT } from "../../lib/lottery/wallet"
-import LOTTERY_CODE_BYTES from "../../lib/lottery/code"
-import { generateDefaultName, generateDescription, generateTags } from "../../lib/lottery/meta"
-import { ActiveList } from "../discover/ActiveList"
-import { HistoryList } from "../discover/HistoryList"
+import { useState, lazy, Suspense } from 'react'
+import { readLotteryCodeBytesBase64 } from '../../lib/lottery/codeSource'
+import { buildDataBytesBase64 } from '../../lib/lottery/dataBytesBridge'
+import { createAtCompat } from '../../lib/lottery/apiBridge'
+import getLotteryMeta from '../../lib/lottery/metaBridge'
+import { deployAT } from '../../lib/qortal'
 
-type DeployResult = Record<string, unknown> | null
+// Lazy-load lists; works with either named or default exports
+const ActiveList = lazy(() => import('../discover/ActiveList').then(m => ({ default: (m as any).ActiveList || (m as any).default })))
+const HistoryList = lazy(() => import('../discover/HistoryList').then(m => ({ default: (m as any).HistoryList || (m as any).default })))
 
 export default function DeployLottery() {
-  const [sleepMinutes, setSleepMinutes] = useState<number>(1440)
-  const [minimumQort, setMinimumQort] = useState<number>(2.5)
+  const [sleepMinutes, setSleepMinutes] = useState(60)
+  const [minQort, setMinQort] = useState(0.1)
+  const [creationBytes, setCreationBytes] = useState<string>('')
+  const [fresh, setFresh] = useState(false)
+  const [busy, setBusy] = useState<'idle'|'build'|'deploy'>('idle')
+  const [error, setError] = useState<string>('')
 
-  // Advanced fields
-  const [name, setName] = useState<string>(generateDefaultName(sleepMinutes))
-  const [description, setDescription] = useState<string>(generateDescription(minimumQort))
-  const [tags, setTags] = useState<string>(generateTags(minimumQort).join(", "))
-  const [amount, setAmount] = useState<number>(0.2)      // QORT
-  const [assetId, setAssetId] = useState<number>(0)
-  const [type] = useState<string>("LOTTERY")
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(false)
-
-  // Ops state
-  const [busy, setBusy] = useState<boolean>(false)
-  const [error, setError] = useState<string | null>(null)
-  const [creationBytes, setCreationBytes] = useState<string>("")
-  const [result, setResult] = useState<DeployResult>(null)
-
-  // Auto-fill on input changes
-  useEffect(() => { setName(generateDefaultName(sleepMinutes)) }, [sleepMinutes])
-  useEffect(() => {
-    setDescription(generateDescription(minimumQort))
-    setTags(generateTags(minimumQort).join(", "))
-  }, [minimumQort])
-
-  const createDisabled = false
-  const deployDisabled = !creationBytes
-
-  async function onCreate(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setBusy(true)
+  async function onBuild() {
+    setError(''); setBusy('build'); setFresh(false)
     try {
-      const dataBytes = buildLotteryDataBytes({ sleepMinutes, minimumQort })
-      const body = {
+      const { value: codeBytesBase64 } = readLotteryCodeBytesBase64()
+      const dataBytesBase64 = await buildDataBytesBase64(sleepMinutes, minQort)
+      const { creationBytes: built } = await createAtCompat({
         ciyamAtVersion: 2,
-        codeBytesBase64: LOTTERY_CODE_BYTES,
-        dataBytesBase64: toBase64(dataBytes),
+        codeBytesBase64,
+        dataBytesBase64,
         numCallStackPages: 0,
         numUserStackPages: 0,
         minActivationAmount: 0
-      }
-      const creation = await createCreationBytes(body)
-      setCreationBytes(creation)
-    } catch (err: any) {
-      setError(err?.message || String(err))
+      })
+      setCreationBytes(built)
+      setFresh(true)
+    } catch (e: any) {
+      setError(e?.message || String(e))
     } finally {
-      setBusy(false)
+      setBusy('idle')
     }
   }
 
   async function onDeploy() {
-    if (!creationBytes) return
-    setError(null)
-    setBusy(true)
+    setError('')
+    if (!creationBytes) { setError('Build first'); return }
+    setBusy('deploy')
     try {
-      const resp = await deployAT({
-        name,
-        description,
-        tags,
+      const meta = await getLotteryMeta()
+      await deployAT({
         creationBytes,
-        amount,
-        assetId,
-        type,
+        name: `qortal lottery – ${Math.round(sleepMinutes/60)}h`,
+        description: `send exactly ${minQort} qort to enter during the window. multiple payments don’t increase odds.`,
+        tags: `lottery, ${minQort}`,
+        amount: meta.defaultFundingQort,
+        assetId: meta.assetId,
+        type: meta.type
       })
-      setResult(resp as any)
-    } catch (err: any) {
-      setError(err?.message || String(err))
+      setFresh(false)
+    } catch (e: any) {
+      setError(e?.message || String(e))
     } finally {
-      setBusy(false)
+      setBusy('idle')
     }
   }
 
-  const atAddress = useMemo(() => {
-    if (!result) return ""
-    const r = result as any
-    return r.aTAddress || r.atAddress || r.address || ""
-  }, [result])
-
   return (
-    <Box sx={{ maxWidth: 1100, mx: "auto", p: 2 }}>
-      <Paper sx={{ p: 2 }}>
-        <Stack spacing={2}>
-          <Typography variant="h5">Q-Lottery — Create &amp; Deploy</Typography>
+    <div className="max-w-5xl mx-auto p-4 space-y-6">
+      <div className="rounded-xl border p-4 space-y-3 shadow-sm">
+        <h2 className="text-xl font-semibold">Q‑Lottery — Create &amp; Deploy</h2>
 
-          <form onSubmit={onCreate}>
-            <Stack spacing={2}>
-              <Typography variant="subtitle1">Parameters</Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <TextField
-                  label="Entry Window (minutes)"
-                  value={sleepMinutes}
-                  onChange={(e) => setSleepMinutes(Math.max(10, Math.min(43200, Math.round(Number(e.target.value) || 0))))}
-                  helperText="How long the lottery accepts entries (10 to 43,200 minutes)."
-                  inputProps={{ min: 10, max: 43200, step: 1 }}
-                />
-                <TextField
-                  label="Minimum Entry (QORT)"
-                  value={minimumQort}
-                  onChange={(e) => setMinimumQort(Math.min(1000, Math.max(0.01, Number(e.target.value) || 0)))}
-                  helperText="Exact amount users must send to enter. Multiple payments don’t increase odds."
-                  inputProps={{ min: 0.01, max: 1000, step: 0.01 }}
-                />
-              </Stack>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="flex flex-col">
+            <span className="text-sm">Entry window (minutes)</span>
+            <input type="number" value={sleepMinutes} min={1}
+              onChange={e=>{ setSleepMinutes(parseInt(e.target.value||'0',10)); setFresh(false) }}
+              className="border rounded p-2" />
+          </label>
+          <label className="flex flex-col">
+            <span className="text-sm">Minimum entry (QORT)</span>
+            <input type="number" step="0.00000001" value={minQort}
+              onChange={e=>{ setMinQort(parseFloat(e.target.value||'0')); setFresh(false) }}
+              className="border rounded p-2" />
+          </label>
+        </div>
 
-              <Divider />
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={onBuild} disabled={busy!=='idle'} className="px-3 py-2 rounded bg-blue-600 text-white disabled:opacity-50">
+            {busy==='build' ? 'Building…' : 'Build'}
+          </button>
+          <button onClick={onDeploy} disabled={!fresh || busy!=='idle'} className="px-3 py-2 rounded bg-green-600 text-white disabled:opacity-50">
+            {busy==='deploy' ? 'Deploying…' : 'Deploy'}
+          </button>
+          {fresh && <span className="text-xs text-green-700">ready to deploy</span>}
+        </div>
 
-              <FormControlLabel
-                control={<Switch checked={showAdvanced} onChange={(e) => setShowAdvanced(e.target.checked)} />}
-                label="Advanced settings"
-              />
+        {error && <div className="text-red-600 text-sm">{error}</div>}
 
-              <Collapse in={showAdvanced}>
-                <Stack spacing={2}>
-                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                    <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
-                    <TextField label="Tags" value={tags} onChange={(e) => setTags(e.target.value)} />
-                  </Stack>
-                  <TextField
-                    label="Description"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    multiline minRows={2}
-                    helperText="Tip: Keep the 'Send exactly X QORT...' warning for clarity."
-                  />
-                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                    <TextField
-                      label="Funding Amount (QORT)"
-                      value={amount}
-                      onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                      inputProps={{ min: 0, step: 0.01 }}
-                    />
-                    <TextField
-                      label="Asset ID"
-                      value={assetId}
-                      onChange={(e) => setAssetId(Math.max(0, Number(e.target.value)))}
-                      inputProps={{ min: 0, step: 1 }}
-                    />
-                    <TextField label="Type" value={type} disabled />
-                  </Stack>
-                </Stack>
-              </Collapse>
+        <details className="mt-2">
+          <summary className="cursor-pointer">creationBytes</summary>
+          <textarea readOnly value={creationBytes} className="w-full h-40 border rounded p-2 font-mono" />
+        </details>
+      </div>
 
-              {error && <Banner kind="error">{error}</Banner>}
+      <div className="grid grid-cols-1 gap-6">
+        <div className="rounded-xl border p-4 shadow-sm">
+          <h3 className="font-medium mb-2">Active</h3>
+          <Suspense fallback={<div className="text-sm text-gray-500">loading active…</div>}>
+            <ActiveList />
+          </Suspense>
+        </div>
 
-              <Stack direction="row" spacing={2}>
-                <Button variant="contained" type="submit" disabled={createDisabled || busy}>
-                  Create
-                </Button>
-                <Button variant="contained" onClick={onDeploy} disabled={deployDisabled || busy}>
-                  Deploy
-                </Button>
-              </Stack>
-
-              {creationBytes && (
-                <Stack spacing={1}>
-                  <Typography variant="subtitle2">Creation Bytes</Typography>
-                  <CopyField value={creationBytes} block />
-                </Stack>
-              )}
-
-              {result && (
-                <Stack spacing={1}>
-                  <Typography variant="subtitle2">Deploy Result</Typography>
-                  {atAddress && <CopyField label="AT Address" value={atAddress} />}
-                  <CopyField label="Raw Result" value={JSON.stringify(result, null, 2)} block />
-                </Stack>
-              )}
-            </Stack>
-          </form>
-
-          <Divider sx={{ my: 2 }} />
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 16 }}>
-            <div>
-              <Typography variant="subtitle1">Active</Typography>
-              <ActiveList />
-            </div>
-            <div>
-              <Typography variant="subtitle1">History</Typography>
-              <HistoryList />
-            </div>
-          </div>
-        </Stack>
-      </Paper>
-    </Box>
+        <div className="rounded-xl border p-4 shadow-sm">
+          <h3 className="font-medium mb-2">History</h3>
+          <Suspense fallback={<div className="text-sm text-gray-500">loading history…</div>}>
+            <HistoryList />
+          </Suspense>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -1,26 +1,23 @@
 // src/lib/lottery/codeSource.ts
-// Simplified loader: remove env override; always use bundled audited bytes.
-// We keep the same exports to avoid wider churn in app/tests.
+import { LOTTERY_CODE_BYTES_BASE64 } from './code'
 
-import FALLBACK from './code'
-
-export type CodeSource = 'fallback' | 'missing'
-
-export function hasRealCodeBytes(v?: string): boolean {
-  if (!v) return false
-  const s = v.trim()
-  if (s.length < 4) return false // allow short base64 like 'QUJD'
-  if (s.startsWith('REPLACE_')) return false
-  return /^[A-Za-z0-9+/=_-]+$/.test(s)
+export function hasRealCodeBytes(b64?: string): boolean {
+  if (!b64) return false
+  if (b64.startsWith('REPLACE_')) return false
+  try {
+    const buf = (typeof Buffer !== 'undefined')
+      ? Buffer.from(b64, 'base64')
+      : Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+    return !!buf && buf.length > 0
+  } catch {
+    return false
+  }
 }
 
-export function readLotteryCodeBytesBase64(): { value?: string, source: CodeSource } {
-  const value = hasRealCodeBytes(FALLBACK) ? FALLBACK : undefined
-  return { value, source: value ? 'fallback' as const : 'missing' as const }
+/** env is removed; we always ship bundled bytes. */
+export function readLotteryCodeBytesBase64(): { value: string; source: 'fallback' | 'missing' } {
+  const value = LOTTERY_CODE_BYTES_BASE64
+  return hasRealCodeBytes(value) ? { value, source: 'fallback' } : { value, source: 'missing' }
 }
 
-const read = readLotteryCodeBytesBase64()
-export const LOTTERY_CODE_BYTES = read.value ?? null
-export const LOTTERY_CODE_BYTES_STATUS = { source: read.source } as const
-
-export default LOTTERY_CODE_BYTES
+export default readLotteryCodeBytesBase64
