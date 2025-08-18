@@ -6,7 +6,7 @@ import { CopyField } from "../../components/CopyField"
 import { buildLotteryDataBytes, toBase64 } from "../../lib/lottery/dataBytes"
 import { createCreationBytes } from "../../lib/lottery/api"
 import { deployAT } from "../../lib/lottery/wallet"
-import { LOTTERY_CODE_BYTES, LOTTERY_CODE_BYTES_STATUS } from "../../lib/lottery/codeSource"
+import LOTTERY_CODE_BYTES from "../../lib/lottery/code"
 import { generateDefaultName, generateDescription, generateTags } from "../../lib/lottery/meta"
 import { ActiveList } from "../discover/ActiveList"
 import { HistoryList } from "../discover/HistoryList"
@@ -33,36 +33,28 @@ export default function DeployLottery() {
   const [result, setResult] = useState<DeployResult>(null)
 
   // Auto-fill on input changes
-  useEffect(() => {
-    setName(generateDefaultName(sleepMinutes))
-  }, [sleepMinutes])
+  useEffect(() => { setName(generateDefaultName(sleepMinutes)) }, [sleepMinutes])
   useEffect(() => {
     setDescription(generateDescription(minimumQort))
     setTags(generateTags(minimumQort).join(", "))
   }, [minimumQort])
 
-  const codeStatus = LOTTERY_CODE_BYTES_STATUS
-  const createDisabled = codeStatus.source === "missing"
-  const deployDisabled = createDisabled || !creationBytes
+  const createDisabled = false
+  const deployDisabled = !creationBytes
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    setResult(null)
+    setBusy(true)
     try {
-      setBusy(true)
-      if (!LOTTERY_CODE_BYTES) {
-        throw new Error("Lottery code bytes are missing. Configure VITE_LOTTERY_CODE_BYTES_BASE64 or fallback in code.ts.")
-      }
       const dataBytes = buildLotteryDataBytes({ sleepMinutes, minimumQort })
-      const dataBytesBase64 = toBase64(dataBytes)
       const body = {
         ciyamAtVersion: 2,
         codeBytesBase64: LOTTERY_CODE_BYTES,
-        dataBytesBase64,
+        dataBytesBase64: toBase64(dataBytes),
         numCallStackPages: 0,
         numUserStackPages: 0,
-        minActivationAmount: 0,
+        minActivationAmount: 0
       }
       const creation = await createCreationBytes(body)
       setCreationBytes(creation)
@@ -74,11 +66,10 @@ export default function DeployLottery() {
   }
 
   async function onDeploy() {
+    if (!creationBytes) return
     setError(null)
-    setResult(null)
+    setBusy(true)
     try {
-      setBusy(true)
-      if (!creationBytes) throw new Error("No creation bytes. Click Create first.")
       const resp = await deployAT({
         name,
         description,
@@ -108,35 +99,23 @@ export default function DeployLottery() {
         <Stack spacing={2}>
           <Typography variant="h5">Q-Lottery — Create &amp; Deploy</Typography>
 
-          {codeStatus.source === "missing" && (
-            <Banner kind="warn">
-              Lottery code bytes are missing. Set <code>VITE_LOTTERY_CODE_BYTES_BASE64</code> or configure a fallback in <code>code.ts</code>.
-              Create and Deploy are disabled.
-            </Banner>
-          )}
-          {codeStatus.source === "fallback" && (
-            <Banner kind="info">
-              Using bundled fallback lottery code bytes. For production, prefer setting <code>VITE_LOTTERY_CODE_BYTES_BASE64</code>.
-            </Banner>
-          )}
-
           <form onSubmit={onCreate}>
             <Stack spacing={2}>
               <Typography variant="subtitle1">Parameters</Typography>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                 <TextField
-                  label="Entry window (minutes)"
-                  type="number"
+                  label="Entry Window (minutes)"
                   value={sleepMinutes}
-                  onChange={(e) => setSleepMinutes(Math.max(10, Number(e.target.value)))}
-                  inputProps={{ min: 10, max: 43200, step: 10 }}
+                  onChange={(e) => setSleepMinutes(Math.max(10, Math.min(43200, Math.round(Number(e.target.value) || 0))))}
+                  helperText="How long the lottery accepts entries (10 to 43,200 minutes)."
+                  inputProps={{ min: 10, max: 43200, step: 1 }}
                 />
                 <TextField
-                  label="Minimum entry (QORT)"
-                  type="number"
+                  label="Minimum Entry (QORT)"
                   value={minimumQort}
-                  onChange={(e) => setMinimumQort(Math.max(0.01, Number(e.target.value)))}
-                  inputProps={{ min: 0.01, step: 0.01 }}
+                  onChange={(e) => setMinimumQort(Math.min(1000, Math.max(0.01, Number(e.target.value) || 0)))}
+                  helperText="Exact amount users must send to enter. Multiple payments don’t increase odds."
+                  inputProps={{ min: 0.01, max: 1000, step: 0.01 }}
                 />
               </Stack>
 
@@ -144,24 +123,31 @@ export default function DeployLottery() {
 
               <FormControlLabel
                 control={<Switch checked={showAdvanced} onChange={(e) => setShowAdvanced(e.target.checked)} />}
-                label="Show advanced"
+                label="Advanced settings"
               />
+
               <Collapse in={showAdvanced}>
                 <Stack spacing={2}>
-                  <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth />
-                  <TextField label="Tags" value={tags} onChange={(e) => setTags(e.target.value)} fullWidth />
-                  <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} fullWidth />
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+                    <TextField label="Tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+                  </Stack>
+                  <TextField
+                    label="Description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    multiline minRows={2}
+                    helperText="Tip: Keep the 'Send exactly X QORT...' warning for clarity."
+                  />
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                     <TextField
-                      label="Funding amount (QORT)"
-                      type="number"
+                      label="Funding Amount (QORT)"
                       value={amount}
                       onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
                       inputProps={{ min: 0, step: 0.01 }}
                     />
                     <TextField
                       label="Asset ID"
-                      type="number"
                       value={assetId}
                       onChange={(e) => setAssetId(Math.max(0, Number(e.target.value)))}
                       inputProps={{ min: 0, step: 1 }}
@@ -193,18 +179,15 @@ export default function DeployLottery() {
                 <Stack spacing={1}>
                   <Typography variant="subtitle2">Deploy Result</Typography>
                   {atAddress && <CopyField label="AT Address" value={atAddress} />}
-                  <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", background: "#f6f8fa", padding: 8, borderRadius: 6 }}>
-                    {JSON.stringify(result, null, 2)}
-                  </pre>
+                  <CopyField label="Raw Result" value={JSON.stringify(result, null, 2)} block />
                 </Stack>
               )}
             </Stack>
           </form>
 
           <Divider sx={{ my: 2 }} />
-          <Typography variant="h6">Discover (beta)</Typography>
-          <Typography variant="body2">Active and historical lotteries fetched from your connected node.</Typography>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 16 }}>
             <div>
               <Typography variant="subtitle1">Active</Typography>
               <ActiveList />

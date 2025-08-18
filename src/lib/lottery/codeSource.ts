@@ -1,26 +1,22 @@
 // src/lib/lottery/codeSource.ts
+// Simplified loader: remove env override; always use bundled audited bytes.
+// We keep the same exports to avoid wider churn in app/tests.
+
 import FALLBACK from './code'
 
-export type CodeSource = 'env' | 'fallback' | 'missing'
+export type CodeSource = 'fallback' | 'missing'
 
 export function hasRealCodeBytes(v?: string): boolean {
   if (!v) return false
   const s = v.trim()
-  if (s.length < 4) return false // allow short base64 like 'QUJD' (ABC)
+  if (s.length < 4) return false // allow short base64 like 'QUJD'
   if (s.startsWith('REPLACE_')) return false
-  // accept base64-ish strings
   return /^[A-Za-z0-9+/=_-]+$/.test(s)
 }
 
 export function readLotteryCodeBytesBase64(): { value?: string, source: CodeSource } {
-  const envVal = (import.meta as any).env?.VITE_LOTTERY_CODE_BYTES_BASE64 ?? (typeof process !== 'undefined' ? (process as any).env?.VITE_LOTTERY_CODE_BYTES_BASE64 : undefined)
-  if (hasRealCodeBytes(envVal)) {
-    return { value: envVal, source: 'env' }
-  }
-  if (hasRealCodeBytes(FALLBACK)) {
-    return { value: FALLBACK, source: 'fallback' }
-  }
-  return { source: 'missing' }
+  const value = hasRealCodeBytes(FALLBACK) ? FALLBACK : undefined
+  return { value, source: value ? 'fallback' as const : 'missing' as const }
 }
 
 const read = readLotteryCodeBytesBase64()

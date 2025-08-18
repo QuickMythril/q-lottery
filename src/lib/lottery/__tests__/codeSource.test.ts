@@ -1,34 +1,19 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+// src/lib/lottery/__tests__/codeSource.test.ts
+import { describe, it, expect } from 'vitest'
 import { readLotteryCodeBytesBase64, hasRealCodeBytes } from '../codeSource'
 
-describe('codeSource env-first loader', () => {
-  beforeEach(() => {
-    // @ts-ignore
-    delete (process as any).env?.VITE_LOTTERY_CODE_BYTES_BASE64
-    // @ts-ignore
-    if ((import.meta as any).env) (import.meta as any).env.VITE_LOTTERY_CODE_BYTES_BASE64 = undefined
-  })
-
-  it('returns missing when neither env nor fallback are valid', () => {
+describe('codeSource simplified loader', () => {
+  it('returns fallback when bundled bytes are valid', () => {
     const { value, source } = readLotteryCodeBytesBase64()
-    expect(value).toBeDefined()
-    expect(source === 'env' || source === 'fallback').toBeTruthy()
-  })
-
-  it('prefers env when present and looks like real base64', () => {
-    // @ts-ignore
-    (process as any).env = (process as any).env || {}
-    // @ts-ignore
-    process.env.VITE_LOTTERY_CODE_BYTES_BASE64 = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=' // ABCDEFGHIJKLMNOPQRSTUVWXYZ
-    const { value, source } = readLotteryCodeBytesBase64()
-    expect(source).toBe('env')
+    expect(source).toBe('fallback')
     expect(typeof value).toBe('string')
+    expect((value as string).length).toBeGreaterThan(100)
   })
 
   it('hasRealCodeBytes rejects placeholders', () => {
     expect(hasRealCodeBytes('REPLACE_ABC')).toBe(false)
     expect(hasRealCodeBytes('')).toBe(false)
     expect(hasRealCodeBytes(undefined as any)).toBe(false)
-    expect(hasRealCodeBytes('QUJD')).toBe(true)
+    expect(hasRealCodeBytes('QUJD')).toBe(true) // 'ABC' in base64
   })
 })
