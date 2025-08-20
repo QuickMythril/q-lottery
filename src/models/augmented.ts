@@ -1,22 +1,22 @@
 // v1.1 derived/augmented types for Q-Lottery
 // Keep this file free of runtime imports to avoid circular deps.
-import type { LotteryDetails } from './lottery'
+import type { LotteryDetails } from './lottery';
 
 /** Fields we derive/enrich at runtime and surface in UI. */
 export interface LotteryDerived {
   /** Deployer/creator address of the AT (from DEPLOY_AT tx). */
-  creatorAddress?: string
+  creatorAddress?: string;
   /** Number of qualifying entries (>= minimum) observed by the AT. */
-  entries?: number
+  entries?: number;
   /** Final winner after finish, or current best candidate while open. */
-  winnerAddress?: string
+  winnerAddress?: string;
   /** Current pot; while open prefer GET_BALANCE(address), else sum qualifying txs. */
-  potQort?: number
+  potQort?: number;
   /** Final payout once ended (from final AT -> user PAYMENT). */
-  payoutQort?: number
+  payoutQort?: number;
   /** Whether the authenticated user has already entered (qualifying payment). */
-  userEntered?: boolean
+  userEntered?: boolean;
 }
 
 /** Convenience type for consumers targeting the v1.1 surface. */
-export type LotteryDetailsV11 = LotteryDetails & LotteryDerived
+export type LotteryDetailsV11 = LotteryDetails & LotteryDerived;

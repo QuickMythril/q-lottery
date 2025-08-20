@@ -21,7 +21,7 @@ function App() {
         {t('core:using_theme', { postProcess: 'capitalizeFirstChar' })}{' '}
         {theme === EnumTheme.DARK ? 'Dark' : 'Light'}
       </Typography>
-      <div style={{marginTop: 16}}>
+      <div style={{ marginTop: 16 }}>
         <DeployLottery />
       </div>
     </>

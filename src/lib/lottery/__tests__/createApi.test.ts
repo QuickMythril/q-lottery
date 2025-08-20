@@ -5,7 +5,7 @@ describe('createCreationBytes', () => {
   it('accepts text/plain response', async () => {
     const mock = vi.spyOn(globalThis, 'fetch' as any).mockResolvedValue({
       ok: true,
-      headers: new Map([['content-type','text/plain']]),
+      headers: new Map([['content-type', 'text/plain']]),
       text: async () => 'ABCD1234',
     } as any);
     const res = await createCreationBytes({
@@ -23,7 +23,7 @@ describe('createCreationBytes', () => {
   it('accepts JSON response', async () => {
     const mock = vi.spyOn(globalThis, 'fetch' as any).mockResolvedValue({
       ok: true,
-      headers: new Map([['content-type','application/json']]),
+      headers: new Map([['content-type', 'application/json']]),
       json: async () => ({ creationBytes: 'XYZ987' }),
       text: async () => '',
     } as any);

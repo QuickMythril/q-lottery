@@ -9,25 +9,31 @@ export type CreateATBody = {
   minActivationAmount: number; // atoms
 };
 
-const DEFAULT_CREATE_URL = (import.meta as any).env?.VITE_AT_CREATE_URL || "/at/create";
+const DEFAULT_CREATE_URL =
+  (import.meta as any).env?.VITE_AT_CREATE_URL || '/at/create';
 
 export async function createCreationBytes(body: CreateATBody): Promise<string> {
   const res = await fetch(DEFAULT_CREATE_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "text/plain, application/json" },
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/plain, application/json',
+    },
     body: JSON.stringify(body),
   });
 
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`AT create failed: ${res.status} ${res.statusText} ${text}`);
+    const text = await res.text().catch(() => '');
+    throw new Error(
+      `AT create failed: ${res.status} ${res.statusText} ${text}`
+    );
   }
 
   // Prefer text/plain as per API docs; fallback to JSON
-  const ct = res.headers.get("content-type") || "";
-  if (ct.includes("text/plain")) {
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('text/plain')) {
     const plain = await res.text();
-    if (!plain) throw new Error("Empty response from /at/create");
+    if (!plain) throw new Error('Empty response from /at/create');
     return plain.trim();
   }
 
@@ -35,12 +41,13 @@ export async function createCreationBytes(body: CreateATBody): Promise<string> {
   try {
     const json = await res.json();
     const creationBytes = (json && (json.creationBytes ?? json)) as string;
-    if (creationBytes && typeof creationBytes === "string") return creationBytes;
+    if (creationBytes && typeof creationBytes === 'string')
+      return creationBytes;
   } catch {}
 
   // Last resort: try text
-  const fallback = await res.text().catch(() => "");
+  const fallback = await res.text().catch(() => '');
   if (fallback) return fallback.trim();
 
-  throw new Error("Invalid response from /at/create: missing creationBytes");
+  throw new Error('Invalid response from /at/create: missing creationBytes');
 }

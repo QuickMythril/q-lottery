@@ -19,9 +19,9 @@ export const U64 = {
   bestAddress0: 27, // ..30
   zero: 31,
   dataSegmentByteLength: 32,
-} as const
+} as const;
 
 export const WORDS = {
   addressWords: 4,
   hashWords: 4,
-} as const
+} as const;

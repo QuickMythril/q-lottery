@@ -1,30 +1,36 @@
-import type { LotteryListItem, LotteryDetails } from '../../models/lottery'
-import { isActive } from '../../utils/time'
-import { generateDefaultName, generateDescription } from '../../lib/lottery/meta'
+import type { LotteryListItem, LotteryDetails } from '../../models/lottery';
+import { isActive } from '../../utils/time';
+import {
+  generateDefaultName,
+  generateDescription,
+} from '../../lib/lottery/meta';
 
 export interface ChainLotteryAdapter {
-  listActiveLotteries(): Promise<LotteryListItem[]>
-  listHistoricalLotteries(opts?: { limit?: number; cursor?: string }): Promise<{ items: LotteryListItem[]; nextCursor?: string }>
-  getLotteryDetails(atAddress: string): Promise<LotteryDetails | null>
+  listActiveLotteries(): Promise<LotteryListItem[]>;
+  listHistoricalLotteries(opts?: {
+    limit?: number;
+    cursor?: string;
+  }): Promise<{ items: LotteryListItem[]; nextCursor?: string }>;
+  getLotteryDetails(atAddress: string): Promise<LotteryDetails | null>;
 }
 
 // Raw shape is deliberately generic; backends can map to this minimal contract
 export type RawLottery = {
-  atAddress: string
-  name?: string
-  minQort?: number
-  windowMinutes?: number
-  startedAt?: number // ms
-  endsAt?: number // ms
-  tags?: string[]
-  description?: string
-}
+  atAddress: string;
+  name?: string;
+  minQort?: number;
+  windowMinutes?: number;
+  startedAt?: number; // ms
+  endsAt?: number; // ms
+  tags?: string[];
+  description?: string;
+};
 
 export function normalize(raw: RawLottery): LotteryListItem {
-  const name = raw.name ?? generateDefaultName(raw.windowMinutes ?? 0)
-  const minQort = raw.minQort ?? 0
-  const windowMinutes = raw.windowMinutes ?? 0
-  const status = isActive(Date.now(), raw.startedAt, raw.endsAt)
+  const name = raw.name ?? generateDefaultName(raw.windowMinutes ?? 0);
+  const minQort = raw.minQort ?? 0;
+  const windowMinutes = raw.windowMinutes ?? 0;
+  const status = isActive(Date.now(), raw.startedAt, raw.endsAt);
   return {
     atAddress: raw.atAddress,
     name,
@@ -34,34 +40,39 @@ export function normalize(raw: RawLottery): LotteryListItem {
     startedAt: raw.startedAt,
     endsAt: raw.endsAt,
     status,
-    tags: raw.tags
-  }
+    tags: raw.tags,
+  };
 }
 
 export function toDetails(raw: RawLottery): LotteryDetails {
-  const base = normalize(raw)
-  const description = raw.description ?? generateDescription(base.minQort)
-  return { ...base, description }
+  const base = normalize(raw);
+  const description = raw.description ?? generateDescription(base.minQort);
+  return { ...base, description };
 }
 
 // In-memory adapter useful for tests and local dev
 export class InMemoryLotteryAdapter implements ChainLotteryAdapter {
-  private active: RawLottery[]
-  private history: RawLottery[]
+  private active: RawLottery[];
+  private history: RawLottery[];
   constructor(params?: { active?: RawLottery[]; history?: RawLottery[] }) {
-    this.active = params?.active ?? []
-    this.history = params?.history ?? []
+    this.active = params?.active ?? [];
+    this.history = params?.history ?? [];
   }
   async listActiveLotteries(): Promise<LotteryListItem[]> {
-    return this.active.map(normalize)
+    return this.active.map(normalize);
   }
-  async listHistoricalLotteries(opts?: { limit?: number; cursor?: string }): Promise<{ items: LotteryListItem[]; nextCursor?: string }> {
-    const limit = opts?.limit ?? this.history.length
-    const items = this.history.slice(0, limit).map(normalize)
-    return { items, nextCursor: undefined }
+  async listHistoricalLotteries(opts?: {
+    limit?: number;
+    cursor?: string;
+  }): Promise<{ items: LotteryListItem[]; nextCursor?: string }> {
+    const limit = opts?.limit ?? this.history.length;
+    const items = this.history.slice(0, limit).map(normalize);
+    return { items, nextCursor: undefined };
   }
   async getLotteryDetails(atAddress: string): Promise<LotteryDetails | null> {
-    const raw = [...this.active, ...this.history].find(x => x.atAddress === atAddress)
-    return raw ? toDetails(raw) : null
+    const raw = [...this.active, ...this.history].find(
+      (x) => x.atAddress === atAddress
+    );
+    return raw ? toDetails(raw) : null;
   }
 }

@@ -1,1 +1,1 @@
-export type { ChainLotteryAdapter } from './lotteryAdapter'
+export type { ChainLotteryAdapter } from './lotteryAdapter';

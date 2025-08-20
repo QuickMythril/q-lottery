@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
@@ -8,11 +8,11 @@ export default defineConfig({
       'src/**/*.test.ts',
       'src/**/*.test.tsx',
       'src/**/__tests__/**/*.{test,spec}.ts',
-      'src/**/__tests__/**/*.{test,spec}.tsx'
+      'src/**/__tests__/**/*.{test,spec}.tsx',
     ],
     coverage: {
       enabled: true,
-      provider: 'v8'
-    }
-  }
-})
+      provider: 'v8',
+    },
+  },
+});

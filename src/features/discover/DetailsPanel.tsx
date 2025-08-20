@@ -1,3 +1,3 @@
 export function DetailsPanel() {
-  return <div>Details panel</div>
+  return <div>Details panel</div>;
 }

@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { buildLotteryDataBytes, VALUE_SIZE, addrSleepMinutes, addrMinimumAmount, addrDataSegmentByteLength, qortToAtoms } from '../dataBytes';
+import {
+  buildLotteryDataBytes,
+  VALUE_SIZE,
+  addrSleepMinutes,
+  addrMinimumAmount,
+  addrDataSegmentByteLength,
+  qortToAtoms,
+} from '../dataBytes';
 
 function readU64BE(buf: Uint8Array, wordIndex: number): bigint {
   const off = wordIndex * VALUE_SIZE;
@@ -19,7 +26,11 @@ describe('buildLotteryDataBytes', () => {
   });
 
   it('validates ranges', () => {
-    expect(() => buildLotteryDataBytes({ sleepMinutes: 5, minimumQort: 2.5 })).toThrow();
-    expect(() => buildLotteryDataBytes({ sleepMinutes: 1440, minimumQort: 0 })).toThrow();
+    expect(() =>
+      buildLotteryDataBytes({ sleepMinutes: 5, minimumQort: 2.5 })
+    ).toThrow();
+    expect(() =>
+      buildLotteryDataBytes({ sleepMinutes: 1440, minimumQort: 0 })
+    ).toThrow();
   });
 });

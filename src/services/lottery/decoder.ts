@@ -1,45 +1,61 @@
-import { U64, WORDS } from './dataLayout'
+import { U64, WORDS } from './dataLayout';
 
 function readU64BE(view: DataView, wordIndex: number): bigint {
-  const byteOffset = wordIndex * 8
-  const high = view.getUint32(byteOffset, false)
-  const low = view.getUint32(byteOffset + 4, false)
-  return (BigInt(high) << 32n) | BigInt(low)
+  const byteOffset = wordIndex * 8;
+  const high = view.getUint32(byteOffset, false);
+  const low = view.getUint32(byteOffset + 4, false);
+  return (BigInt(high) << 32n) | BigInt(low);
 }
 
-function sliceBytes(view: DataView, wordIndex: number, words: number): Uint8Array {
-  const start = wordIndex * 8
-  return new Uint8Array(view.buffer, view.byteOffset + start, words * 8)
+function sliceBytes(
+  view: DataView,
+  wordIndex: number,
+  words: number
+): Uint8Array {
+  const start = wordIndex * 8;
+  return new Uint8Array(view.buffer, view.byteOffset + start, words * 8);
 }
 
 export interface DecodedLotteryData {
-  sleepMinutes: number
-  minimumAmountAtoms: bigint
-  numberOfEntries: number
-  bestAddressBytes: Uint8Array // 32 bytes (opaque; not base58 here)
+  sleepMinutes: number;
+  minimumAmountAtoms: bigint;
+  numberOfEntries: number;
+  bestAddressBytes: Uint8Array; // 32 bytes (opaque; not base58 here)
 }
 
 /** Decode the subset of fields we need for v1.1 surfaces. */
-export function decodeLotteryDataSegment(bytes: ArrayBuffer | Uint8Array): DecodedLotteryData {
-  const buffer = bytes instanceof Uint8Array ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes
-  const view = new DataView(buffer)
+export function decodeLotteryDataSegment(
+  bytes: ArrayBuffer | Uint8Array
+): DecodedLotteryData {
+  const buffer =
+    bytes instanceof Uint8Array
+      ? bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength
+        )
+      : bytes;
+  const view = new DataView(buffer);
 
-  const sleepMinutes = Number(readU64BE(view, U64.sleepMinutes))
-  const minimumAmountAtoms = readU64BE(view, U64.minimumAmount)
-  const numberOfEntries = Number(readU64BE(view, U64.numberOfEntries))
+  const sleepMinutes = Number(readU64BE(view, U64.sleepMinutes));
+  const minimumAmountAtoms = readU64BE(view, U64.minimumAmount);
+  const numberOfEntries = Number(readU64BE(view, U64.numberOfEntries));
 
-  const bestAddressBytes = sliceBytes(view, U64.bestAddress0, WORDS.addressWords)
+  const bestAddressBytes = sliceBytes(
+    view,
+    U64.bestAddress0,
+    WORDS.addressWords
+  );
 
   return {
     sleepMinutes,
     minimumAmountAtoms,
     numberOfEntries,
     bestAddressBytes,
-  }
+  };
 }
 
 /** Helper: atoms (1e-8) to QORT number. */
 export function atomsToQort(atoms: bigint): number {
   // Keep precision to 8 dp as JS number is sufficient for UI display
-  return Number(atoms) / 1e8
+  return Number(atoms) / 1e8;
 }

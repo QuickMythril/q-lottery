@@ -3,7 +3,6 @@ import Layout from './styles/Layout';
 import { publicSalt } from './qapp-config';
 
 export const AppWrapper = () => {
-
   return (
     <GlobalProvider
       config={{
@@ -15,7 +14,7 @@ export const AppWrapper = () => {
           authenticateOnMount: true,
         },
         publicSalt: publicSalt,
-        appName: "Q-Lottery"
+        appName: 'Q-Lottery',
       }}
     >
       <Layout />
