@@ -2,7 +2,7 @@
 
 We now discover LOTTERY ATs **exclusively** via:
 ```
-GET /at/byfunction/8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ
+GET /at/byfunction/GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9
 ```
 - This endpoint returns ATs whose **code bytes** match Lottery v1.0.0 (see LOTTERY_CODE_HASH.md).
 - No fallback to DEPLOY_AT scanning is used, to avoid noise from trade ATs.

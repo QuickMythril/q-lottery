@@ -10,6 +10,8 @@ import { getPrimaryName } from '../../services/qortal/names';
 type Item = {
   atAddress: string;
   name?: string;
+  description?: string;
+  tags?: string[];
   minQort?: number;
   status?: string;
   failed?: boolean;
@@ -95,11 +97,54 @@ export function HistoryList() {
           });
           ensureName(derived.creatorAddress);
           ensureName(derived.winnerAddress);
+          // Fetch DEPLOY_AT metadata
+          let metaName: string | undefined;
+          let metaDesc: string | undefined;
+          let metaTags: string[] | undefined;
+          try {
+            const metaRes = await fetchJson('/transactions/search', {
+              address: it.atAddress,
+              confirmationStatus: 'CONFIRMED',
+              limit: 0,
+            });
+            const metaJson: any = await (metaRes as any).json();
+            const arr: any[] = Array.isArray(metaJson?.transactions)
+              ? metaJson.transactions
+              : Array.isArray(metaJson)
+                ? metaJson
+                : [];
+            const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
+            if (deploy) {
+              if (deploy.name) metaName = String(deploy.name);
+              if (deploy.description) metaDesc = String(deploy.description);
+              if (Array.isArray(deploy.tags)) metaTags = deploy.tags;
+              else if (typeof deploy.tags === 'string')
+                metaTags = String(deploy.tags)
+                  .split(',')
+                  .map((s: string) => s.trim())
+                  .filter(Boolean);
+            }
+          } catch {}
+
           setItems((prev) =>
             prev.map((p) =>
               p.atAddress === it.atAddress ? { ...p, ...derived } : p
             )
           );
+          if (metaName || metaDesc || metaTags) {
+            setItems((prev) =>
+              prev.map((p) =>
+                p.atAddress === it.atAddress
+                  ? {
+                      ...p,
+                      name: metaName || p.name,
+                      description: metaDesc || p.description,
+                      tags: metaTags || p.tags,
+                    }
+                  : p
+              )
+            );
+          }
         } catch {}
       }
     } catch (e: any) {
@@ -154,6 +199,11 @@ export function HistoryList() {
             <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>
               {it.name || it.atAddress}
             </div>
+            {it.description && (
+              <div style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>
+                {it.description}
+              </div>
+            )}
             <div>Address: {it.atAddress}</div>
             <div>Creator: {creator}</div>
             <div>
@@ -176,6 +226,11 @@ export function HistoryList() {
             </div>
             <div>Ended: {formatEndsAt(it.endsAt)}</div>
             <div>Status: {status}</div>
+            {it.tags && it.tags.length > 0 && (
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                Tags: {it.tags.join(', ')}
+              </div>
+            )}
           </div>
         );
       })}

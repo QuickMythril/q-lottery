@@ -29,9 +29,7 @@ All integers are **big‑endian**. Historical code expects `paymentTxnType=2` an
 
 ## Code Bytes
 
-The AT `codeBytes` used by historical LOTTERY deployments are bundled in `src/lib/lottery/code.ts` (Base64). SHA‑256 is provided in a comment for auditing. You may also set an env var:
-
-- `VITE_LOTTERY_CODE_BYTES_BASE64` (preferred for production override)
+The AT `codeBytes` used by historical LOTTERY deployments are bundled in `src/lib/lottery/code.ts` (Base64). SHA‑256 is provided in a comment for auditing.
 
 ## Create → Deploy
 

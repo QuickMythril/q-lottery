@@ -1,6 +1,6 @@
 //!/usr/bin/env node
 const BASE = process.env.QORTAL_NODE || 'http://localhost:12391'
-const HASH = process.env.LOTTERY_CODEHASH || '8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ'
+const HASH = process.env.LOTTERY_CODEHASH || 'GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9'
 const LIMIT = Number(process.env.LIMIT || 1000)
 
 async function getJson(url) {

@@ -5,9 +5,9 @@
 - Canonical **code hash** for the bundled LOTTERY v1.0.0 bytes is:
 
 ```
-8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ
+GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9
 ```
 
-Use `GET /at/byfunction/8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ` for discovery on nodes that support it; otherwise fall back to the existing `/transactions/search` path.
+Use `GET /at/byfunction/GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9` for discovery on nodes that support it; otherwise fall back to the existing `/transactions/search` path.
 
 Test added: `code_hash_from_code.test.ts` asserts the above hash from `code.ts`.

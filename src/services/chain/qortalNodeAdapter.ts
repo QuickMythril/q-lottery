@@ -39,8 +39,6 @@ type AtDetails = {
 
 const DEFAULT_CODEHASHES = [
   // Canonical Lottery v1.0.0 (from docs/LOTTERY_CODE_HASH.md)
-  '8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ',
-  // Optional historical variant user observed on their node:
   'GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9',
 ];
 

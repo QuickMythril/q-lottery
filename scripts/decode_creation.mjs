@@ -4,8 +4,6 @@ import crypto from 'node:crypto'
 
 const KNOWN_HASHES = new Set([
   // Canonical Lottery v1.0.0
-  '8xyGZxdGLo7EhHv1aLSVGbXBuCg4F7Xst6iW27yNK2SQ',
-  // Observed historical variant
   'GA2GF79hfJeTy1TezS4sUZWS4vxJKs4qqwJ49h3NN8H9'
 ])
 

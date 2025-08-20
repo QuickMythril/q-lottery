@@ -5,12 +5,18 @@ import { createUiEnricher } from './createUiEnricher';
 import { getQortBalance } from '../../services/qortal/balance';
 import { getBoundFetch } from '../../services/http/fetcher';
 import { formatMinEntryQort, formatEndsAt } from './presenters';
+import {
+  decodeLotteryDataSegment,
+  atomsToQort,
+} from '../../services/lottery/decoder';
 import { getUserAccount } from '../../lib/qortal';
 import { getPrimaryName } from '../../services/qortal/names';
 
 type Item = {
   atAddress: string;
   name?: string;
+  description?: string;
+  tags?: string[];
   minQort?: number;
   status?: string;
   startedAt?: number;
@@ -39,7 +45,7 @@ function useFetchJson() {
   }, [fetcherRef]);
 }
 
-export function ActiveList() {
+export function ActiveList(props: { onLoaded?: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -105,6 +111,7 @@ export function ActiveList() {
       setLoading(false);
       for (const it of baseItems) {
         try {
+          // Derive creator/entries/pot/winner
           const derived = await enrichForUi({
             atAddress: it.atAddress,
             cutoffTimestampMs: Number.MAX_SAFE_INTEGER,
@@ -112,18 +119,78 @@ export function ActiveList() {
           });
           ensureName(derived.creatorAddress);
           ensureName(derived.winnerAddress);
+          // Try to compute the active end time and minimum entry from AT data segment
+          let endsAtFromData: number | undefined = undefined;
+          let minQortFromData: number | undefined = undefined;
+          try {
+            const res = await fetchJson(`/at/${it.atAddress}/data`);
+            const buf = await (res as any).arrayBuffer();
+            const decoded = decodeLotteryDataSegment(buf);
+            const sleepMins = decoded.sleepMinutes;
+            minQortFromData = atomsToQort(decoded.minimumAmountAtoms);
+            const hasStart =
+              typeof it.startedAt === 'number' && Number.isFinite(it.startedAt);
+            if (hasStart && sleepMins > 0) {
+              endsAtFromData = it.startedAt! + sleepMins * 60_000;
+            }
+          } catch {}
+          // Fetch DEPLOY_AT metadata for name/description/tags
+          let metaName: string | undefined;
+          let metaDesc: string | undefined;
+          let metaTags: string[] | undefined;
+          try {
+            const metaRes = await fetchJson('/transactions/search', {
+              address: it.atAddress,
+              confirmationStatus: 'CONFIRMED',
+              limit: 0,
+            });
+            const metaJson: any = await (metaRes as any).json();
+            const arr: any[] = Array.isArray(metaJson?.transactions)
+              ? metaJson.transactions
+              : Array.isArray(metaJson)
+                ? metaJson
+                : [];
+            const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
+            if (deploy) {
+              if (deploy.name) metaName = String(deploy.name);
+              if (deploy.description) metaDesc = String(deploy.description);
+              if (Array.isArray(deploy.tags)) metaTags = deploy.tags;
+              else if (typeof deploy.tags === 'string')
+                metaTags = String(deploy.tags)
+                  .split(',')
+                  .map((s: string) => s.trim())
+                  .filter(Boolean);
+            }
+          } catch {}
+
           setItems((prev) =>
             prev.map((p) =>
-              p.atAddress === it.atAddress ? { ...p, ...derived } : p
+              p.atAddress === it.atAddress
+                ? {
+                    ...p,
+                    ...derived,
+                    minQort:
+                      typeof minQortFromData === 'number' &&
+                      Number.isFinite(minQortFromData) &&
+                      minQortFromData > 0
+                        ? minQortFromData
+                        : p.minQort,
+                    endsAt: endsAtFromData ?? p.endsAt,
+                    name: metaName || p.name,
+                    description: metaDesc || p.description,
+                    tags: metaTags || p.tags,
+                  }
+                : p
             )
           );
         } catch {}
       }
+      props.onLoaded?.();
     } catch (e: any) {
       setError(e?.message || String(e));
       setLoading(false);
     }
-  }, [userAddr, enrichForUi, ensureName]);
+  }, [userAddr, enrichForUi, ensureName, fetchJson, props]);
 
   useEffect(() => {
     load();
@@ -173,6 +240,11 @@ export function ActiveList() {
                 </span>
               )}
             </div>
+            {it.description && (
+              <div style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>
+                {it.description}
+              </div>
+            )}
             <div>Address: {it.atAddress}</div>
             <div>Creator: {creator}</div>
             <div>
@@ -197,6 +269,11 @@ export function ActiveList() {
               Status:{' '}
               {it.status && it.status !== 'unknown' ? it.status : 'Open'}
             </div>
+            {it.tags && it.tags.length > 0 && (
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                Tags: {it.tags.join(', ')}
+              </div>
+            )}
           </div>
         );
       })}

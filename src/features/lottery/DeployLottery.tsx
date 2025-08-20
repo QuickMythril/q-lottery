@@ -7,9 +7,11 @@ import getLotteryMeta from '../../lib/lottery/metaBridge';
 import { deployAT } from '../../lib/qortal';
 
 // Lazy-load lists; works with either named or default exports
-const ActiveList = lazy(() =>
+type ActiveListProps = { onLoaded?: () => void };
+const ActiveList = lazy<React.ComponentType<ActiveListProps>>(() =>
   import('../discover/ActiveList').then((m) => ({
-    default: (m as any).ActiveList || (m as any).default,
+    default: ((m as any).ActiveList ||
+      (m as any).default) as React.ComponentType<ActiveListProps>,
   }))
 );
 const HistoryList = lazy(() =>
@@ -75,6 +77,10 @@ export default function DeployLottery() {
       setBusy('idle');
     }
   }
+
+  const [activeLoaded, setActiveLoaded] = useState(false);
+  const [showActive, setShowActive] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
 
   return (
     <div className="max-w-5xl mx-auto p-4 space-y-6">
@@ -146,25 +152,53 @@ export default function DeployLottery() {
 
       <div className="grid grid-cols-1 gap-6">
         <div className="rounded-xl border p-4 shadow-sm">
-          <h3 className="font-medium mb-2">Active</h3>
-          <Suspense
-            fallback={
-              <div className="text-sm text-gray-500">loading active…</div>
-            }
-          >
-            <ActiveList />
-          </Suspense>
+          <div className="flex items-center justify-between">
+            <h3 className="font-medium mb-2">Active</h3>
+            <button
+              className="text-sm text-blue-600"
+              onClick={() => setShowActive((v) => !v)}
+            >
+              {showActive ? 'Collapse' : 'Expand'}
+            </button>
+          </div>
+          {showActive && (
+            <Suspense
+              fallback={
+                <div className="text-sm text-gray-500">loading active…</div>
+              }
+            >
+              <ActiveList onLoaded={() => setActiveLoaded(true)} />
+            </Suspense>
+          )}
         </div>
 
         <div className="rounded-xl border p-4 shadow-sm">
-          <h3 className="font-medium mb-2">History</h3>
-          <Suspense
-            fallback={
-              <div className="text-sm text-gray-500">loading history…</div>
-            }
-          >
-            <HistoryList />
-          </Suspense>
+          <div className="flex items-center justify-between">
+            <h3 className="font-medium mb-2">History</h3>
+            <button
+              className="text-sm text-blue-600 disabled:text-gray-400"
+              onClick={() => setShowHistory((v) => !v)}
+              disabled={!activeLoaded}
+              title={!activeLoaded ? 'Wait for Active to load' : ''}
+            >
+              {showHistory ? 'Collapse' : 'Expand'}
+            </button>
+          </div>
+          {showHistory ? (
+            activeLoaded ? (
+              <Suspense
+                fallback={
+                  <div className="text-sm text-gray-500">loading history…</div>
+                }
+              >
+                <HistoryList />
+              </Suspense>
+            ) : (
+              <div className="text-sm text-gray-500">
+                Loading will start after Active loads…
+              </div>
+            )
+          ) : null}
         </div>
       </div>
     </div>

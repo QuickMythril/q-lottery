@@ -83,3 +83,12 @@ Files with translation are in `src/i18n/locales/<locale>` folder.
 API:
 - **POST /at/create** → returns **text/plain** by default (creation bytes), app also accepts JSON `{ creationBytes: string }`.
 \n\n> Note: The app now prefers `VITE_LOTTERY_CODE_BYTES_BASE64`. If absent, a banner warns and Create/Deploy are disabled.\n
+## Configuring Qortal Node URL
+
+The app fetches lottery and transaction data from a Qortal node. By default it targets `http://localhost:12391`.
+
+You can override this via an environment variable when running dev or build:
+
+- `VITE_QORTAL_NODE_URL` (e.g. `VITE_QORTAL_NODE_URL=http://localhost:12391 npm run dev`)
+
+At runtime, you can also define `window.QORTAL_NODE_URL` to point to a different node.
