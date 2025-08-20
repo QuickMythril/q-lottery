@@ -4,14 +4,23 @@ import { QortalNodeLotteryAdapter } from '../../services/chain/qortalNodeAdapter
 import { createUiEnricher } from './createUiEnricher';
 import { getQortBalance } from '../../services/qortal/balance';
 import { getBoundFetch } from '../../services/http/fetcher';
-import { formatMinEntryQort, formatEndsAt } from './presenters';
+import { formatMinEntryQort, formatEndsLong, formatStatus } from './presenters';
+import { formatQortList, formatQortFull } from '../../lib/format/amount';
+import { createCoreSearch } from '../../services/chain/coreSearch';
+import { canEnterLottery } from '../../services/lottery/enter';
 import {
   decodeLotteryDataSegment,
   atomsToQort,
 } from '../../services/lottery/decoder';
 import { getUserAccount } from '../../lib/qortal';
 import { getPrimaryName } from '../../services/qortal/names';
+import { runWithConcurrency } from '../../services/async/semaphore';
+import { TtlCache } from '../../services/cache/ttlCache';
 import { enterLottery } from '../../services/lottery/enter';
+import { toast } from '../../components/Toaster';
+import { Alert, Button, Chip, Skeleton, Tooltip } from '@mui/material';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 
 type Item = {
   atAddress: string;
@@ -56,6 +65,12 @@ export function ActiveList(props: { onLoaded?: () => void }) {
   const [enterErr, setEnterErr] = useState<Record<string, string | undefined>>({});
 
   const fetchJson = useFetchJson();
+  // Caches: names (10m), deploy metadata (5m)
+  const nameCacheRef = useMemo(() => new TtlCache<string, string | undefined>(10 * 60_000), []);
+  const deployCacheRef = useMemo(
+    () => new TtlCache<string, { name?: string; description?: string; tags?: string[] }>(5 * 60_000),
+    []
+  );
   const enrichForUi = useMemo(
     () =>
       createUiEnricher({
@@ -86,10 +101,10 @@ export function ActiveList(props: { onLoaded?: () => void }) {
     async (addr?: string) => {
       if (!addr) return;
       if (names[addr]) return;
-      const n = await getPrimaryName(addr);
+      const n = await nameCacheRef.getOrFetch(addr, () => getPrimaryName(addr));
       if (n) setNames((prev) => ({ ...prev, [addr]: n }));
     },
-    [names]
+    [names, nameCacheRef]
   );
 
   const load = useCallback(async () => {
@@ -112,7 +127,7 @@ export function ActiveList(props: { onLoaded?: () => void }) {
       );
       setItems(baseItems);
       setLoading(false);
-      for (const it of baseItems) {
+      await runWithConcurrency(baseItems, 4, async (it) => {
         try {
           // Derive creator/entries/pot/winner
           const derived = await enrichForUi({
@@ -137,33 +152,40 @@ export function ActiveList(props: { onLoaded?: () => void }) {
               endsAtFromData = it.startedAt! + sleepMins * 60_000;
             }
           } catch {}
-          // Fetch DEPLOY_AT metadata for name/description/tags
+          // Fetch DEPLOY_AT metadata for name/description/tags (cached)
           let metaName: string | undefined;
           let metaDesc: string | undefined;
           let metaTags: string[] | undefined;
           try {
-            const metaRes = await fetchJson('/transactions/search', {
-              address: it.atAddress,
-              confirmationStatus: 'CONFIRMED',
-              limit: 0,
+            const meta = await deployCacheRef.getOrFetch(it.atAddress, async () => {
+              const metaRes = await fetchJson('/transactions/search', {
+                address: it.atAddress,
+                confirmationStatus: 'CONFIRMED',
+                limit: 0,
+              });
+              const metaJson: any = await (metaRes as any).json();
+              const arr: any[] = Array.isArray(metaJson?.transactions)
+                ? metaJson.transactions
+                : Array.isArray(metaJson)
+                  ? metaJson
+                  : [];
+              const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
+              if (!deploy) return {} as any;
+              const tgs: string[] = Array.isArray(deploy.tags)
+                ? deploy.tags
+                : typeof deploy.tags === 'string'
+                  ? String(deploy.tags)
+                      .split(',')
+                      .map((s: string) => s.trim())
+                      .filter(Boolean)
+                  : [];
+              return {
+                name: deploy.name ? String(deploy.name) : undefined,
+                description: deploy.description ? String(deploy.description) : undefined,
+                tags: tgs,
+              };
             });
-            const metaJson: any = await (metaRes as any).json();
-            const arr: any[] = Array.isArray(metaJson?.transactions)
-              ? metaJson.transactions
-              : Array.isArray(metaJson)
-                ? metaJson
-                : [];
-            const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
-            if (deploy) {
-              if (deploy.name) metaName = String(deploy.name);
-              if (deploy.description) metaDesc = String(deploy.description);
-              if (Array.isArray(deploy.tags)) metaTags = deploy.tags;
-              else if (typeof deploy.tags === 'string')
-                metaTags = String(deploy.tags)
-                  .split(',')
-                  .map((s: string) => s.trim())
-                  .filter(Boolean);
-            }
+            metaName = meta.name; metaDesc = meta.description; metaTags = meta.tags;
           } catch {}
 
           setItems((prev) =>
@@ -187,13 +209,13 @@ export function ActiveList(props: { onLoaded?: () => void }) {
             )
           );
         } catch {}
-      }
+      });
       props.onLoaded?.();
     } catch (e: any) {
       setError(e?.message || String(e));
       setLoading(false);
     }
-  }, [userAddr, enrichForUi, ensureName, fetchJson, props]);
+  }, [userAddr, enrichForUi, ensureName, fetchJson, props, deployCacheRef]);
 
   useEffect(() => {
     load();
@@ -206,6 +228,33 @@ export function ActiveList(props: { onLoaded?: () => void }) {
       if (!amt || amt <= 0) {
         setEnterErr((prev) => ({ ...prev, [it.atAddress]: 'Unknown entry amount' }));
         return;
+      }
+      // Pre-flight: check has not already entered using live payments
+      try {
+        const jsonFetcher = async (path: string, params?: any) => {
+          const res = await fetchJson(path, params);
+          return (res as any).json();
+        };
+        const core = createCoreSearch(jsonFetcher);
+        const cutoff = it.endsAt ?? Number.MAX_SAFE_INTEGER;
+        if (!userAddr) {
+          setEnterErr((prev) => ({ ...prev, [it.atAddress]: 'Please authenticate in Qortal Hub' }));
+          return;
+        }
+        const check = await canEnterLottery({
+          userAddress: userAddr,
+          atAddress: it.atAddress,
+          minQort: amt,
+          cutoffTimestampMs: cutoff,
+          listIncomingPayments: core.listIncomingPayments,
+        });
+        if (!check.ok) {
+          setEnterErr((prev) => ({ ...prev, [it.atAddress]: check.reason || 'Cannot enter' }));
+          return;
+        }
+      } catch (e: any) {
+        // Non-fatal: allow user to attempt entry, but inform
+        setEnterErr((prev) => ({ ...prev, [it.atAddress]: e?.message || String(e) }));
       }
       setEnterErr((prev) => ({ ...prev, [it.atAddress]: undefined }));
       setEnterBusy((prev) => ({ ...prev, [it.atAddress]: true }));
@@ -221,9 +270,11 @@ export function ActiveList(props: { onLoaded?: () => void }) {
             p.atAddress === it.atAddress ? { ...p, userEntered: true } : p
           )
         );
+        toast('Entry sent. You’re in.', 'success');
       } catch (e: any) {
         const msg = e?.message || String(e);
         setEnterErr((prev) => ({ ...prev, [it.atAddress]: msg }));
+        toast(msg, 'error');
       } finally {
         setEnterBusy((prev) => ({ ...prev, [it.atAddress]: false }));
       }
@@ -234,15 +285,29 @@ export function ActiveList(props: { onLoaded?: () => void }) {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button onClick={load} disabled={loading}>
+        <Button variant="outlined" size="small" onClick={load} disabled={loading}>
           Refresh
-        </button>
+        </Button>
         <span>Active: {items.length}</span>
         {loading && <span>Loading…</span>}
       </div>
-      {error && <div style={{ color: 'crimson' }}>Error: {error}</div>}
+      {error && <Alert severity="error">{String(error)}</Alert>}
+      {loading && !error && (
+        <>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <LotteryCard key={i}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Skeleton variant="text" width="40%" height={22} />
+                <Skeleton variant="rounded" width={80} height={28} />
+              </div>
+              <Skeleton variant="text" width="80%" height={18} />
+              <Skeleton variant="text" width="60%" height={16} />
+            </LotteryCard>
+          ))}
+        </>
+      )}
       {!loading && !error && items.length === 0 && (
-        <div>No active lotteries.</div>
+        <Alert severity="info">No active lotteries.</Alert>
       )}
       {items.map((it) => {
         const creator =
@@ -250,73 +315,87 @@ export function ActiveList(props: { onLoaded?: () => void }) {
             ? names[it.creatorAddress]
             : it.creatorAddress || '—';
         const busy = !!enterBusy[it.atAddress];
+        const now = Date.now();
+        const windowClosed =
+          it.status === 'ended' || (typeof it.endsAt === 'number' && it.endsAt < now);
+        const unauth = !userAddr;
+        const minUnknown = !(typeof it.minQort === 'number' && it.minQort > 0);
         const canEnter =
           !busy &&
           !it.userEntered &&
-          (it.status !== 'ended') &&
-          typeof it.minQort === 'number' &&
-          it.minQort > 0;
+          !windowClosed &&
+          !minUnknown &&
+          !unauth;
+        const missing: string[] = [];
+        if (!it.creatorAddress) missing.push('creator');
+        if (typeof it.entries !== 'number') missing.push('entries');
+        if (typeof it.potQort !== 'number') missing.push('pot');
+        if (!it.tags || it.tags.length === 0) missing.push('tags');
+        const hasGaps = missing.length > 0;
         return (
-          <div
-            key={it.atAddress}
-            style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 8 }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <div style={{ fontWeight: 600 }}>{it.name || it.atAddress}</div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {it.userEntered && (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      background: '#e0f2fe',
-                      padding: '2px 6px',
-                      borderRadius: 6,
-                    }}
+          <LotteryCard key={it.atAddress}>
+            <LotteryCardHeader
+              title={
+                <>
+                  <div style={{ fontWeight: 600 }}>{it.name || it.atAddress}</div>
+                  {hasGaps && (
+                    <Tooltip title={`Some details are still loading: ${missing.join(', ')}`}>
+                      <InfoOutlinedIcon fontSize="small" sx={{ color: '#64748b' }} />
+                    </Tooltip>
+                  )}
+                </>
+              }
+              actions={
+                <>
+                  {it.userEntered && <Chip size="small" color="success" label="You’re in" />}
+                  <Button
+                    onClick={() => onEnter(it)}
+                    disabled={!canEnter}
+                    title={
+                      it.userEntered
+                        ? 'Already entered'
+                        : windowClosed
+                          ? 'Window closed'
+                          : minUnknown
+                            ? 'Unknown entry amount'
+                            : unauth
+                              ? 'Please authenticate in Qortal Hub'
+                              : busy
+                                ? 'Sending…'
+                                : 'Send exact amount to enter'
+                    }
+                    variant="contained"
+                    color="success"
+                    size="small"
                   >
-                    You’re in
-                  </span>
-                )}
-                <button
-                  onClick={() => onEnter(it)}
-                  disabled={!canEnter}
-                  title={
-                    it.userEntered
-                      ? 'Already entered'
-                      : typeof it.minQort !== 'number' || it.minQort <= 0
-                        ? 'Unknown entry amount'
-                        : busy
-                          ? 'Sending…'
-                          : 'Send exact amount to enter'
-                  }
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    border: '1px solid #cbd5e1',
-                    background: canEnter ? '#10b981' : '#e2e8f0',
-                    color: canEnter ? 'white' : '#475569',
-                    cursor: canEnter ? 'pointer' : 'not-allowed',
-                    fontSize: 13,
-                  }}
-                >
-                  {busy ? 'Sending…' : 'Enter'}
-                </button>
-              </div>
-            </div>
+                    {busy ? 'Sending…' : 'Enter'}
+                  </Button>
+                </>
+              }
+            />
             {it.description && (
               <div style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>
                 {it.description}
               </div>
             )}
-            <div>Address: {it.atAddress}</div>
-            <div>Creator: {creator}</div>
             <div>
-              Min entry:{' '}
+              Address:{' '}
+              <Tooltip title={it.atAddress}>
+                <span>{it.atAddress}</span>
+              </Tooltip>
+            </div>
+            <div>
+              Creator:{' '}
+              {it.creatorAddress ? (
+                <Tooltip title={it.creatorAddress}>
+                  <span>{creator}</span>
+                </Tooltip>
+              ) : (
+                creator
+              )}
+            </div>
+            <div>
+              Minimum Entry:{' '}
               {typeof it.minQort === 'number'
                 ? formatMinEntryQort(it.minQort)
                 : '—'}{' '}
@@ -330,24 +409,33 @@ export function ActiveList(props: { onLoaded?: () => void }) {
             <div>
               Entries: {typeof it.entries === 'number' ? it.entries : '—'}
             </div>
-            <div>
-              Pot:{' '}
-              {typeof it.potQort === 'number'
-                ? it.potQort.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
-                : '—'}{' '}
-              QORT
+            <div title={formatQortFull(it.potQort)}>
+              Pot: {formatQortList(it.potQort)} QORT
             </div>
-            <div>Ends: {formatEndsAt(it.endsAt)}</div>
+            <div>Ends: {formatEndsLong(it.endsAt)}</div>
             <div>
               Status:{' '}
-              {it.status && it.status !== 'unknown' ? it.status : 'Open'}
+              <Chip
+                size="small"
+                label={formatStatus(it.status)}
+                color={
+                  formatStatus(it.status) === 'Active'
+                    ? 'success'
+                    : formatStatus(it.status) === 'Open'
+                    ? 'info'
+                    : formatStatus(it.status) === 'Failed'
+                    ? 'error'
+                    : 'default'
+                }
+                variant={formatStatus(it.status) === 'Ended' ? 'outlined' : 'filled'}
+              />
             </div>
             {it.tags && it.tags.length > 0 && (
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                 Tags: {it.tags.join(', ')}
               </div>
             )}
-          </div>
+          </LotteryCard>
         );
       })}
     </div>

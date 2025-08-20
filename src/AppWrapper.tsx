@@ -1,5 +1,7 @@
 import { GlobalProvider } from 'qapp-core';
 import Layout from './styles/Layout';
+import { Toaster } from './components/Toaster';
+import ThemeProviderWrapper from './styles/theme/theme-provider';
 import { publicSalt } from './qapp-config';
 
 export const AppWrapper = () => {
@@ -17,7 +19,10 @@ export const AppWrapper = () => {
         appName: 'Q-Lottery',
       }}
     >
-      <Layout />
+      <ThemeProviderWrapper>
+        <Layout />
+        <Toaster />
+      </ThemeProviderWrapper>
     </GlobalProvider>
   );
 };

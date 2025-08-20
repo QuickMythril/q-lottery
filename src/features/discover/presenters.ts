@@ -16,3 +16,22 @@ export function formatEndsAt(tsMs: number | undefined): string {
     minute: '2-digit',
   });
 }
+
+import { formatAbsolute, formatRelative, tzHint } from '../../lib/format/time';
+
+export function formatEndsLong(tsMs: number | undefined): string {
+  if (!tsMs || !Number.isFinite(tsMs)) return '—';
+  const abs = formatAbsolute(tsMs);
+  const rel = formatRelative(tsMs);
+  const tz = tzHint();
+  return `${abs} (${rel}) ${tz}`;
+}
+
+export function formatStatus(status?: string, failed?: boolean): string {
+  if (failed) return 'Failed';
+  const s = (status || '').toLowerCase();
+  if (s === 'active') return 'Active';
+  if (s === 'ended' || s === 'closed') return 'Ended';
+  if (s === 'open' || s === 'unknown' || !s) return 'Open';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

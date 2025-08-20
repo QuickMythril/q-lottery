@@ -63,8 +63,8 @@ export default function DeployLottery() {
       const meta = await getLotteryMeta();
       await deployAT({
         creationBytes,
-        name: `qortal lottery – ${Math.round(sleepMinutes / 60)}h`,
-        description: `send exactly ${minQort} qort to enter during the window. multiple payments don’t increase odds.`,
+        name: `Qortal Lottery – ${Math.round(sleepMinutes / 60)}h`,
+        description: `Send exactly ${minQort} QORT to enter during the window. Multiple payments don't increase odds.`,
         tags: `lottery, ${minQort}`,
         amount: meta.defaultFundingQort,
         assetId: meta.assetId,
@@ -78,7 +78,6 @@ export default function DeployLottery() {
     }
   }
 
-  const [activeLoaded, setActiveLoaded] = useState(false);
   const [showActive, setShowActive] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
 
@@ -167,7 +166,7 @@ export default function DeployLottery() {
                 <div className="text-sm text-gray-500">loading active…</div>
               }
             >
-              <ActiveList onLoaded={() => setActiveLoaded(true)} />
+              <ActiveList />
             </Suspense>
           )}
         </div>
@@ -176,28 +175,20 @@ export default function DeployLottery() {
           <div className="flex items-center justify-between">
             <h3 className="font-medium mb-2">History</h3>
             <button
-              className="text-sm text-blue-600 disabled:text-gray-400"
+              className="text-sm text-blue-600"
               onClick={() => setShowHistory((v) => !v)}
-              disabled={!activeLoaded}
-              title={!activeLoaded ? 'Wait for Active to load' : ''}
             >
               {showHistory ? 'Collapse' : 'Expand'}
             </button>
           </div>
           {showHistory ? (
-            activeLoaded ? (
-              <Suspense
-                fallback={
-                  <div className="text-sm text-gray-500">loading history…</div>
-                }
-              >
-                <HistoryList />
-              </Suspense>
-            ) : (
-              <div className="text-sm text-gray-500">
-                Loading will start after Active loads…
-              </div>
-            )
+            <Suspense
+              fallback={
+                <div className="text-sm text-gray-500">loading history…</div>
+              }
+            >
+              <HistoryList />
+            </Suspense>
           ) : null}
         </div>
       </div>

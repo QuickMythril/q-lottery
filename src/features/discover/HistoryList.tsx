@@ -4,8 +4,14 @@ import { QortalNodeLotteryAdapter } from '../../services/chain/qortalNodeAdapter
 import { createUiEnricher } from './createUiEnricher';
 import { getQortBalance } from '../../services/qortal/balance';
 import { getBoundFetch } from '../../services/http/fetcher';
-import { formatMinEntryQort, formatEndsAt } from './presenters';
+import { formatMinEntryQort, formatEndsLong, formatStatus } from './presenters';
+import { formatQortList, formatQortFull } from '../../lib/format/amount';
 import { getPrimaryName } from '../../services/qortal/names';
+import { TtlCache } from '../../services/cache/ttlCache';
+import { runWithConcurrency } from '../../services/async/semaphore';
+import { Alert, Button, Chip, Skeleton, Tooltip } from '@mui/material';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 
 type Item = {
   atAddress: string;
@@ -48,6 +54,11 @@ export function HistoryList() {
   const [showFailed, setShowFailed] = useState(false);
 
   const fetchJson = useFetchJson();
+  const nameCacheRef = useMemo(() => new TtlCache<string, string | undefined>(10 * 60_000), []);
+  const deployCacheRef = useMemo(
+    () => new TtlCache<string, { name?: string; description?: string; tags?: string[] }>(5 * 60_000),
+    []
+  );
   const enrichForUi = useMemo(
     () =>
       createUiEnricher({
@@ -65,10 +76,10 @@ export function HistoryList() {
     async (addr?: string) => {
       if (!addr) return;
       if (names[addr]) return;
-      const n = await getPrimaryName(addr);
+      const n = await nameCacheRef.getOrFetch(addr, () => getPrimaryName(addr));
       if (n) setNames((prev) => ({ ...prev, [addr]: n }));
     },
-    [names]
+    [names, nameCacheRef]
   );
 
   const load = useCallback(async () => {
@@ -89,7 +100,7 @@ export function HistoryList() {
       base.sort((a, b) => (b.endsAt || 0) - (a.endsAt || 0));
       setItems(base);
       setLoading(false);
-      for (const it of base) {
+      await runWithConcurrency(base, 4, async (it) => {
         try {
           const derived = await enrichForUi({
             atAddress: it.atAddress,
@@ -97,33 +108,40 @@ export function HistoryList() {
           });
           ensureName(derived.creatorAddress);
           ensureName(derived.winnerAddress);
-          // Fetch DEPLOY_AT metadata
+          // Fetch DEPLOY_AT metadata (cached)
           let metaName: string | undefined;
           let metaDesc: string | undefined;
           let metaTags: string[] | undefined;
           try {
-            const metaRes = await fetchJson('/transactions/search', {
-              address: it.atAddress,
-              confirmationStatus: 'CONFIRMED',
-              limit: 0,
+            const meta = await deployCacheRef.getOrFetch(it.atAddress, async () => {
+              const metaRes = await fetchJson('/transactions/search', {
+                address: it.atAddress,
+                confirmationStatus: 'CONFIRMED',
+                limit: 0,
+              });
+              const metaJson: any = await (metaRes as any).json();
+              const arr: any[] = Array.isArray(metaJson?.transactions)
+                ? metaJson.transactions
+                : Array.isArray(metaJson)
+                  ? metaJson
+                  : [];
+              const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
+              if (!deploy) return {} as any;
+              const tgs: string[] = Array.isArray(deploy.tags)
+                ? deploy.tags
+                : typeof deploy.tags === 'string'
+                  ? String(deploy.tags)
+                      .split(',')
+                      .map((s: string) => s.trim())
+                      .filter(Boolean)
+                  : [];
+              return {
+                name: deploy.name ? String(deploy.name) : undefined,
+                description: deploy.description ? String(deploy.description) : undefined,
+                tags: tgs,
+              };
             });
-            const metaJson: any = await (metaRes as any).json();
-            const arr: any[] = Array.isArray(metaJson?.transactions)
-              ? metaJson.transactions
-              : Array.isArray(metaJson)
-                ? metaJson
-                : [];
-            const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
-            if (deploy) {
-              if (deploy.name) metaName = String(deploy.name);
-              if (deploy.description) metaDesc = String(deploy.description);
-              if (Array.isArray(deploy.tags)) metaTags = deploy.tags;
-              else if (typeof deploy.tags === 'string')
-                metaTags = String(deploy.tags)
-                  .split(',')
-                  .map((s: string) => s.trim())
-                  .filter(Boolean);
-            }
+            metaName = meta.name; metaDesc = meta.description; metaTags = meta.tags;
           } catch {}
 
           setItems((prev) =>
@@ -146,12 +164,12 @@ export function HistoryList() {
             );
           }
         } catch {}
-      }
+      });
     } catch (e: any) {
       setError(e?.message || String(e));
       setLoading(false);
     }
-  }, [enrichForUi, ensureName]);
+  }, [enrichForUi, ensureName, deployCacheRef, fetchJson]);
 
   useEffect(() => {
     load();
@@ -162,9 +180,9 @@ export function HistoryList() {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button onClick={load} disabled={loading}>
+        <Button variant="outlined" size="small" onClick={load} disabled={loading}>
           Refresh
-        </button>
+        </Button>
         <span>Historical: {items.length}</span>
         <span>Failed: {items.filter((x) => x.failed).length}</span>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -177,12 +195,26 @@ export function HistoryList() {
         </label>
         {loading && <span>Loading…</span>}
       </div>
-      {error && <div style={{ color: 'crimson' }}>Error: {error}</div>}
+      {error && <Alert severity="error">{String(error)}</Alert>}
+      {loading && !error && (
+        <>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <LotteryCard key={i}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Skeleton variant="text" width="40%" height={22} />
+                <Skeleton variant="rounded" width={80} height={28} />
+              </div>
+              <Skeleton variant="text" width="80%" height={18} />
+              <Skeleton variant="text" width="60%" height={16} />
+            </LotteryCard>
+          ))}
+        </>
+      )}
       {!loading && !error && visible.length === 0 && (
-        <div>No historical lotteries.</div>
+        <Alert severity="info">No historical lotteries.</Alert>
       )}
       {visible.map((it) => {
-        const status = it.failed ? 'Failed' : it.status || 'Closed';
+        const status = formatStatus(it.status, it.failed);
         const creator =
           it.creatorAddress && names[it.creatorAddress]
             ? names[it.creatorAddress]
@@ -191,23 +223,51 @@ export function HistoryList() {
           it.winnerAddress && names[it.winnerAddress]
             ? names[it.winnerAddress]
             : it.winnerAddress || '—';
+        const missing: string[] = [];
+        if (!it.creatorAddress) missing.push('creator');
+        if (typeof it.entries !== 'number') missing.push('entries');
+        if (typeof it.payoutQort !== 'number') missing.push('payout');
+        if (!it.tags || it.tags.length === 0) missing.push('tags');
+        const hasGaps = missing.length > 0;
         return (
-          <div
-            key={it.atAddress}
-            style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 8 }}
-          >
-            <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>
-              {it.name || it.atAddress}
-            </div>
+          <LotteryCard key={it.atAddress}>
+            <LotteryCardHeader
+              title={
+                <>
+                  <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>
+                    {it.name || it.atAddress}
+                  </span>
+                  {hasGaps && (
+                    <Tooltip title={`Some details are still loading: ${missing.join(', ')}`}>
+                      <InfoOutlinedIcon fontSize="small" sx={{ color: '#64748b' }} />
+                    </Tooltip>
+                  )}
+                </>
+              }
+            />
             {it.description && (
               <div style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>
                 {it.description}
               </div>
             )}
-            <div>Address: {it.atAddress}</div>
-            <div>Creator: {creator}</div>
             <div>
-              Min entry:{' '}
+              Address:{' '}
+              <Tooltip title={it.atAddress}>
+                <span>{it.atAddress}</span>
+              </Tooltip>
+            </div>
+            <div>
+              Creator:{' '}
+              {it.creatorAddress ? (
+                <Tooltip title={it.creatorAddress}>
+                  <span>{creator}</span>
+                </Tooltip>
+              ) : (
+                creator
+              )}
+            </div>
+            <div>
+              Minimum Entry:{' '}
               {typeof it.minQort === 'number'
                 ? formatMinEntryQort(it.minQort)
                 : '—'}{' '}
@@ -216,22 +276,43 @@ export function HistoryList() {
             <div>
               Entries: {typeof it.entries === 'number' ? it.entries : '—'}
             </div>
-            <div>Winner: {winner}</div>
             <div>
-              Payout:{' '}
-              {typeof it.payoutQort === 'number'
-                ? it.payoutQort.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
-                : '—'}{' '}
-              QORT
+              Winner:{' '}
+              {it.winnerAddress ? (
+                <Tooltip title={it.winnerAddress}>
+                  <span>{winner}</span>
+                </Tooltip>
+              ) : (
+                winner
+              )}
             </div>
-            <div>Ended: {formatEndsAt(it.endsAt)}</div>
-            <div>Status: {status}</div>
+            <div title={formatQortFull(it.payoutQort)}>
+              Payout: {formatQortList(it.payoutQort)} QORT
+            </div>
+            <div>Ended: {formatEndsLong(it.endsAt)}</div>
+            <div>
+              Status:{' '}
+              <Chip
+                size="small"
+                label={status}
+                color={
+                  status === 'Active'
+                    ? 'success'
+                    : status === 'Open'
+                    ? 'info'
+                    : status === 'Failed'
+                    ? 'error'
+                    : 'default'
+                }
+                variant={status === 'Ended' ? 'outlined' : 'filled'}
+              />
+            </div>
             {it.tags && it.tags.length > 0 && (
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                 Tags: {it.tags.join(', ')}
               </div>
             )}
-          </div>
+          </LotteryCard>
         );
       })}
     </div>
