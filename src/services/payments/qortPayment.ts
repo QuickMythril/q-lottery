@@ -1,6 +1,6 @@
-// Thin wrapper for initiating QORT payments via the Hub bridge (qortalRequest)
-// Aligned to SEND_COIN API (destinationAddress + coin: "QORT").
-declare const qortalRequest: (payload: any) => Promise<any>;
+// Thin wrapper for initiating QORT payments via the Hub bridge
+// Uses the shared qortal() accessor to ensure helpful errors if unavailable.
+import { qortal } from '../../lib/qortal';
 
 export async function sendQortExactAmount(params: {
   to: string;
@@ -12,8 +12,9 @@ export async function sendQortExactAmount(params: {
     action: 'SEND_COIN',
     coin: 'QORT',
     destinationAddress: to,
-    amount: amountQort,
+    // Use numeric value with typical precision; Hub accepts number for QORT amount
+    amount: Number(Number(amountQort).toFixed(8)),
     memo,
   };
-  return qortalRequest(payload);
+  return qortal()(payload);
 }

@@ -11,6 +11,7 @@ import {
 } from '../../services/lottery/decoder';
 import { getUserAccount } from '../../lib/qortal';
 import { getPrimaryName } from '../../services/qortal/names';
+import { enterLottery } from '../../services/lottery/enter';
 
 type Item = {
   atAddress: string;
@@ -51,6 +52,8 @@ export function ActiveList(props: { onLoaded?: () => void }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [userAddr, setUserAddr] = useState<string | undefined>(undefined);
+  const [enterBusy, setEnterBusy] = useState<Record<string, boolean>>({});
+  const [enterErr, setEnterErr] = useState<Record<string, string | undefined>>({});
 
   const fetchJson = useFetchJson();
   const enrichForUi = useMemo(
@@ -196,6 +199,38 @@ export function ActiveList(props: { onLoaded?: () => void }) {
     load();
   }, [load]);
 
+  const onEnter = useCallback(
+    async (it: Item) => {
+      if (!it?.atAddress) return;
+      const amt = typeof it.minQort === 'number' ? it.minQort : undefined;
+      if (!amt || amt <= 0) {
+        setEnterErr((prev) => ({ ...prev, [it.atAddress]: 'Unknown entry amount' }));
+        return;
+      }
+      setEnterErr((prev) => ({ ...prev, [it.atAddress]: undefined }));
+      setEnterBusy((prev) => ({ ...prev, [it.atAddress]: true }));
+      try {
+        await enterLottery({
+          atAddress: it.atAddress,
+          minQort: amt,
+          memo: 'Q-Lottery entry',
+        });
+        // Optimistically mark as entered
+        setItems((prev) =>
+          prev.map((p) =>
+            p.atAddress === it.atAddress ? { ...p, userEntered: true } : p
+          )
+        );
+      } catch (e: any) {
+        const msg = e?.message || String(e);
+        setEnterErr((prev) => ({ ...prev, [it.atAddress]: msg }));
+      } finally {
+        setEnterBusy((prev) => ({ ...prev, [it.atAddress]: false }));
+      }
+    },
+    []
+  );
+
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -214,6 +249,13 @@ export function ActiveList(props: { onLoaded?: () => void }) {
           it.creatorAddress && names[it.creatorAddress]
             ? names[it.creatorAddress]
             : it.creatorAddress || '—';
+        const busy = !!enterBusy[it.atAddress];
+        const canEnter =
+          !busy &&
+          !it.userEntered &&
+          (it.status !== 'ended') &&
+          typeof it.minQort === 'number' &&
+          it.minQort > 0;
         return (
           <div
             key={it.atAddress}
@@ -227,18 +269,44 @@ export function ActiveList(props: { onLoaded?: () => void }) {
               }}
             >
               <div style={{ fontWeight: 600 }}>{it.name || it.atAddress}</div>
-              {it.userEntered && (
-                <span
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {it.userEntered && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      background: '#e0f2fe',
+                      padding: '2px 6px',
+                      borderRadius: 6,
+                    }}
+                  >
+                    You’re in
+                  </span>
+                )}
+                <button
+                  onClick={() => onEnter(it)}
+                  disabled={!canEnter}
+                  title={
+                    it.userEntered
+                      ? 'Already entered'
+                      : typeof it.minQort !== 'number' || it.minQort <= 0
+                        ? 'Unknown entry amount'
+                        : busy
+                          ? 'Sending…'
+                          : 'Send exact amount to enter'
+                  }
                   style={{
-                    fontSize: 12,
-                    background: '#e0f2fe',
-                    padding: '2px 6px',
+                    padding: '4px 10px',
                     borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    background: canEnter ? '#10b981' : '#e2e8f0',
+                    color: canEnter ? 'white' : '#475569',
+                    cursor: canEnter ? 'pointer' : 'not-allowed',
+                    fontSize: 13,
                   }}
                 >
-                  You’re in
-                </span>
-              )}
+                  {busy ? 'Sending…' : 'Enter'}
+                </button>
+              </div>
             </div>
             {it.description && (
               <div style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>
@@ -254,6 +322,11 @@ export function ActiveList(props: { onLoaded?: () => void }) {
                 : '—'}{' '}
               QORT
             </div>
+            {enterErr[it.atAddress] && (
+              <div style={{ color: 'crimson', fontSize: 12, marginTop: 4 }}>
+                {enterErr[it.atAddress]}
+              </div>
+            )}
             <div>
               Entries: {typeof it.entries === 'number' ? it.entries : '—'}
             </div>
