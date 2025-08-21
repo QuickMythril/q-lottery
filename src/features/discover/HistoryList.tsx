@@ -9,8 +9,14 @@ import { formatQortList, formatQortFull } from '../../lib/format/amount';
 import { getPrimaryName } from '../../services/qortal/names';
 import { TtlCache } from '../../services/cache/ttlCache';
 import { runWithConcurrency } from '../../services/async/semaphore';
-import { Alert, Button, Chip, Skeleton, Tooltip } from '@mui/material';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import {
+  Alert,
+  Button,
+  Chip,
+  Skeleton,
+  Tooltip,
+  CircularProgress,
+} from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 
 type Item = {
@@ -32,7 +38,10 @@ type Item = {
 };
 
 function useFetchJson() {
-  const fetcherRef = useMemo(() => getBoundFetch(), []);
+  const fetcherRef = useMemo(
+    () => getBoundFetch(undefined, { dedup: true }),
+    []
+  );
   return useMemo(() => {
     return async (path: string, params?: any) => {
       const url = path;
@@ -54,9 +63,8 @@ export function HistoryList() {
   const [showFailed, setShowFailed] = useState(false);
 
   const fetchJson = useFetchJson();
-  const nameCacheRef = useMemo(() => new TtlCache<string, string | undefined>(10 * 60_000), []);
-  const deployCacheRef = useMemo(
-    () => new TtlCache<string, { name?: string; description?: string; tags?: string[] }>(5 * 60_000),
+  const nameCacheRef = useMemo(
+    () => new TtlCache<string, string | undefined>(10 * 60_000),
     []
   );
   const enrichForUi = useMemo(
@@ -100,7 +108,8 @@ export function HistoryList() {
       base.sort((a, b) => (b.endsAt || 0) - (a.endsAt || 0));
       setItems(base);
       setLoading(false);
-      await runWithConcurrency(base, 4, async (it) => {
+      // Enrich with modest parallelism when user expands History
+      await runWithConcurrency(base, 2, async (it) => {
         try {
           const derived = await enrichForUi({
             atAddress: it.atAddress,
@@ -108,68 +117,18 @@ export function HistoryList() {
           });
           ensureName(derived.creatorAddress);
           ensureName(derived.winnerAddress);
-          // Fetch DEPLOY_AT metadata (cached)
-          let metaName: string | undefined;
-          let metaDesc: string | undefined;
-          let metaTags: string[] | undefined;
-          try {
-            const meta = await deployCacheRef.getOrFetch(it.atAddress, async () => {
-              const metaRes = await fetchJson('/transactions/search', {
-                address: it.atAddress,
-                confirmationStatus: 'CONFIRMED',
-                limit: 0,
-              });
-              const metaJson: any = await (metaRes as any).json();
-              const arr: any[] = Array.isArray(metaJson?.transactions)
-                ? metaJson.transactions
-                : Array.isArray(metaJson)
-                  ? metaJson
-                  : [];
-              const deploy = arr.find((t: any) => t?.type === 'DEPLOY_AT');
-              if (!deploy) return {} as any;
-              const tgs: string[] = Array.isArray(deploy.tags)
-                ? deploy.tags
-                : typeof deploy.tags === 'string'
-                  ? String(deploy.tags)
-                      .split(',')
-                      .map((s: string) => s.trim())
-                      .filter(Boolean)
-                  : [];
-              return {
-                name: deploy.name ? String(deploy.name) : undefined,
-                description: deploy.description ? String(deploy.description) : undefined,
-                tags: tgs,
-              };
-            });
-            metaName = meta.name; metaDesc = meta.description; metaTags = meta.tags;
-          } catch {}
-
           setItems((prev) =>
             prev.map((p) =>
               p.atAddress === it.atAddress ? { ...p, ...derived } : p
             )
           );
-          if (metaName || metaDesc || metaTags) {
-            setItems((prev) =>
-              prev.map((p) =>
-                p.atAddress === it.atAddress
-                  ? {
-                      ...p,
-                      name: metaName || p.name,
-                      description: metaDesc || p.description,
-                      tags: metaTags || p.tags,
-                    }
-                  : p
-              )
-            );
-          }
         } catch {}
       });
     } catch (e: any) {
       setError(e?.message || String(e));
       setLoading(false);
     }
-  }, [enrichForUi, ensureName, deployCacheRef, fetchJson]);
+  }, [enrichForUi, ensureName]);
 
   useEffect(() => {
     load();
@@ -180,7 +139,12 @@ export function HistoryList() {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <Button variant="outlined" size="small" onClick={load} disabled={loading}>
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={load}
+          disabled={loading}
+        >
           Refresh
         </Button>
         <span>Historical: {items.length}</span>
@@ -200,7 +164,13 @@ export function HistoryList() {
         <>
           {Array.from({ length: 4 }).map((_, i) => (
             <LotteryCard key={i}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
                 <Skeleton variant="text" width="40%" height={22} />
                 <Skeleton variant="rounded" width={80} height={28} />
               </div>
@@ -234,12 +204,20 @@ export function HistoryList() {
             <LotteryCardHeader
               title={
                 <>
-                  <span style={{ fontWeight: 600, textTransform: 'capitalize' }}>
+                  <span
+                    style={{ fontWeight: 600, textTransform: 'capitalize' }}
+                  >
                     {it.name || it.atAddress}
                   </span>
                   {hasGaps && (
-                    <Tooltip title={`Some details are still loading: ${missing.join(', ')}`}>
-                      <InfoOutlinedIcon fontSize="small" sx={{ color: '#64748b' }} />
+                    <Tooltip
+                      title={`Some details are still loading: ${missing.join(', ')}`}
+                    >
+                      <CircularProgress
+                        size={14}
+                        thickness={6}
+                        sx={{ color: '#64748b' }}
+                      />
                     </Tooltip>
                   )}
                 </>
@@ -268,7 +246,7 @@ export function HistoryList() {
             </div>
             <div>
               Minimum Entry:{' '}
-              {typeof it.minQort === 'number'
+              {typeof it.minQort === 'number' && it.minQort > 0
                 ? formatMinEntryQort(it.minQort)
                 : '—'}{' '}
               QORT
@@ -299,10 +277,10 @@ export function HistoryList() {
                   status === 'Active'
                     ? 'success'
                     : status === 'Open'
-                    ? 'info'
-                    : status === 'Failed'
-                    ? 'error'
-                    : 'default'
+                      ? 'info'
+                      : status === 'Failed'
+                        ? 'error'
+                        : 'default'
                 }
                 variant={status === 'Ended' ? 'outlined' : 'filled'}
               />

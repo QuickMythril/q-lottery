@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    setupFiles: ['src/setupTests.ts'],
     include: [
       'src/**/*.test.ts',
       'src/**/*.test.tsx',

@@ -2,19 +2,21 @@
 
 **Date:** 2025-08-17  
 **Audience:** Developers and contributors  
-**Purpose:** Translate the high-level v1.0 roadmap into a practical, implementation-oriented plan that describes *how* we will build and verify Q‑Lottery — without locking us to specific files or vendor libraries.
+**Purpose:** Translate the high-level v1.0 roadmap into a practical, implementation-oriented plan that describes _how_ we will build and verify Q‑Lottery — without locking us to specific files or vendor libraries.
 
 ---
 
 ## 1) Scope & Non‑Goals (v1.0)
 
 ### In-Scope (must ship)
+
 - **Create**: Users configure and create Lottery ATs; app builds the AT data segment and calls `/at/create`, then deploys via the Hub bridge.
 - **Discover**: Users can browse **Active** lotteries in progress and **History** for ended lotteries, with essential metadata and simple outcomes.
 - **Enter**: Users can submit a valid entry to an active lottery (QORT payment of the exact amount to the AT address).
 - **Reliability & UX**: Clear errors, minimal post‑deploy confirmation screen, basic accessibility, unit/integration tests.
 
 ### Out of Scope (post‑1.0 candidates)
+
 - Preset templates library, “My Entries” dashboard, deep analytics, full historical entrant lists, full real‑time subscriptions, extensive i18n.
 
 ---
@@ -34,10 +36,12 @@
 ## 3) Architecture (conceptual)
 
 ### 3.1 Client Application
+
 - **UI Layer**: Single‑page application with a routed surface for **Create**, **Discover**, and **Details/Enter**.
 - **State Layer**: Lightweight reactive store for form state, lists, selection, in‑flight requests, and errors. Keep it framework‑agnostic (any minimal state container is fine).
 
 ### 3.2 Service/Adapter Layer (boundary to external systems)
+
 1. **AT Create Service**
    - **Input**: Validated form data → CIYAM AT v2 data bytes (big‑endian u64).
    - **Call**: `POST` to `/at/create` (URL from env). `Content-Type: application/octet-stream` or JSON payload if required by the provider.
@@ -67,6 +71,7 @@
    - Feature‑scoped debug logger toggled by env. No user PII; all logs can be disabled in production.
 
 ### 3.3 Domain Models (normalized)
+
 - **LotteryListItem**: `{ atAddress, name, type, minQort, windowMinutes, startedAt, endsAt, status, tags }`
 - **LotteryDetails**: `LotteryListItem` + `{ description, creationBytesHash?, bestDistance?, seedPot?, rulesSummary }` (fields optional if not derivable)
 - **EnterAction**: `{ atAddress, amountQort, canEnter, reasonIfBlocked }`
@@ -77,6 +82,7 @@
 ## 4) Feature Tracks & “How”
 
 ### 4.1 M0 — Harden Create/Deploy
+
 - **Env‑first code bytes load**: On app init, read env for code bytes; if absent, use bundled constant. Provide a visible **missing‑bytes** warning banner that disables Deploy.
 - **Type enforcement**: Always set `type = "LOTTERY"` in the deploy payload and surface it in UI readouts.
 - **Defaults & dynamic copy**:
@@ -88,6 +94,7 @@
 - **Error handling**: Normalize create/deploy failures into `ErrorModel` with friendly hints (e.g., “Create endpoint returned unexpected format; ensure your node returns text/plain or JSON”).
 
 ### 4.2 M1 — Discover (Active & History)
+
 - **Adapter design**:
   - Define an interface with methods for listing active and historical lotteries and fetching details.
   - Provide a **primary adapter** for direct node queries. Keep a **shim** that can later point to an indexer/QDN without UI changes.
@@ -107,6 +114,7 @@
   - Background **refresh** on interval with manual refresh button; avoid aggressive polling.
 
 ### 4.3 M2 — Enter (Submission)
+
 - **Pre‑entry checks**:
   - Confirm the lottery is still active and within the entry window.
   - Validate that the entry amount equals the configured minimum (or computed rule).
@@ -121,6 +129,7 @@
   - Late entry (window closed while user is confirming): detect and block with a clear message.
 
 ### 4.4 M3 — Polish & Release
+
 - **Accessibility**: Label every input, ensure tab order, announce errors near fields, avoid color‑only states.
 - **Performance**: Use simple pagination or windowed list rendering for History; avoid loading the entire archive.
 - **Errors**: Unify messages via `ErrorModel`; map low‑level causes to user‑friendly hints.
@@ -152,6 +161,7 @@
 4. **Render** list with paging; on selection, lazy‑fetch details (`LotteryDetails`).
 
 **Backends supported by design:**
+
 - A) Direct Qortal node API (preferred for v1.0).
 - B) Optional helper/indexer with equivalent contract.
 - C) Optional QDN snapshot feed (cold path; good for History).
@@ -170,23 +180,28 @@
 ## 8) Testing Strategy (tool‑agnostic)
 
 ### Unit
+
 - **Data bytes**: field ranges (min/max/out‑of‑range), big‑endian correctness, constants (sentinels, segment length).
 - **Create parser**: text/plain vs JSON; malformed payloads; network errors.
 - **Bridge wrapper**: shapes of `DEPLOY_AT` and payment actions; error propagation.
 - **Adapters**: list/normalize/status‑derive with deterministic fixtures.
 
 ### Integration (mock boundaries)
+
 - **Create → Deploy** happy path with mocked `/at/create` and `qortalRequest`.
 - **Discover**: adapter returns fixtures; UI shows Active/History with sorting and empty states.
 - **Enter**: flow to Hub invocation; guards on closed window or wrong amount.
 
 ### Contract/Golden
+
 - Save anonymized samples of real `/at/create` responses and AT metadata; assert parsers stay backward compatible.
 
 ### Manual Smoke
+
 - One end‑to‑end: Create → Deploy → Discover → Enter in Hub Dev with safe defaults.
 
 **Quality Gates**
+
 - All tests green; no flaky tests.
 - Negative tests exist for each critical guard (ranges, parser fallbacks, blocked enter).
 
@@ -221,16 +236,16 @@ All errors map to `ErrorModel` and present actionable next steps.
 
 ## 12) Release & Ops
 
-- **Config**: `.env.local` supports:  
-  - `VITE_AT_CREATE_URL` (defaults to `/at/create`)  
+- **Config**: `.env.local` supports:
+  - `VITE_AT_CREATE_URL` (defaults to `/at/create`)
   - `VITE_LOTTERY_CODE_BYTES_BASE64` (optional override)
 - **Provenance**: Keep a SHA‑256 comment near fallback code bytes; record source of compiled bytes in docs.
 - **Versioning**: Semantic version bump to `1.0.0` on release.
-- **Smoke checklist** before tagging:  
-  - Create returns `creationBytes` under both response types.  
-  - Deploy shows Hub modal and succeeds at **0.20 QORT**.  
-  - Discover lists Active & History.  
-  - Enter triggers payment with exact amount.  
+- **Smoke checklist** before tagging:
+  - Create returns `creationBytes` under both response types.
+  - Deploy shows Hub modal and succeeds at **0.20 QORT**.
+  - Discover lists Active & History.
+  - Enter triggers payment with exact amount.
 
 ---
 
@@ -246,23 +261,27 @@ All errors map to `ErrorModel` and present actionable next steps.
 ## 14) Milestone Checklists
 
 ### M0 — Harden
+
 - [ ] Env‑first code bytes; visible warning if missing.
 - [ ] Enforce `type: "LOTTERY"`; dynamic name/tags/description.
 - [ ] Post‑deploy success with AT address + copy/share.
 - [ ] Unit tests: data bytes, create parse, bridge deploy.
 
 ### M1 — Discover
+
 - [ ] Chain Data Service adapter interface defined.
 - [ ] Primary adapter (direct node) implemented.
 - [ ] Active/History tabs with sorting + empty states.
 - [ ] Details panel with “How to enter”.
 
 ### M2 — Enter
+
 - [ ] Pre‑checks for window and amount.
 - [ ] Hub payment invocation with exact amount.
 - [ ] Success acknowledgement; optional passive verify.
 
 ### M3 — Polish & Release
+
 - [ ] A11y basics; unified error messages.
 - [ ] Pagination/windowing for History lists.
 - [ ] Docs updated; feature flags off; logs quiet.

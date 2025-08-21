@@ -52,8 +52,9 @@ This document inventories the current repository, then outlines all **new** file
 - **NEW** `docs/CONCEPTUAL_ROADMAP_v1.md` — Conceptual roadmap (this exists now).
 
 > Notes
-> - *NEW* files are greenfield additions to support Discover and Enter features, testing, and docs.
-> - *MODIFY* files keep their public contracts but are hardened for env-first bytes, strict type casing, better UX, and tests.
+>
+> - _NEW_ files are greenfield additions to support Discover and Enter features, testing, and docs.
+> - _MODIFY_ files keep their public contracts but are hardened for env-first bytes, strict type casing, better UX, and tests.
 
 ---
 

@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 - Wired Enter button on Active list to send exact QORT entry via Hub; added preflight checks to prevent duplicate entries.
 - Corrected QORT send bridge to use qortal() accessor; normalized amount precision to 8 decimals.
 - Added bounded concurrency (limit=4) for enrichment to improve responsiveness and reduce node load.
-- Introduced TTL caches (names: 10m; deploy metadata: 5m) to reduce duplicate lookups.
+- Introduced TTL cache for primary names (10m) to reduce duplicate lookups.
 - Added skeleton placeholders for Active and History; switched to MUI Skeletons.
 - Decoupled History load from Active; both sections load independently with their own errors/retries.
 - Time/amount formatting improvements: absolute + relative + TZ for times; tidy list precision + full precision tooltips for amounts.
@@ -18,4 +18,5 @@ All notable changes to this project will be documented in this file.
 - Migrated list UI to MUI components (Buttons, Chips, Alerts, Skeletons); added ThemeProvider.
 - Upgraded toaster to MUI Snackbar/Alert with timed dismissal.
 - Centralized card layout via `LotteryCard` and `LotteryCardHeader` for consistent styling.
-- Deploy UI copy/casing refinement: Title Case and sentence-case description.
+- Deploy: migrated to MUI (inputs/buttons/alerts); fixed tag format to `lottery,<min>`; kept en‑dash in title; sentence‑case description.
+- Fetch de‑dup: in‑flight GET requests with identical URLs are collapsed to a single network call.

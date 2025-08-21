@@ -18,7 +18,9 @@ export function createUiEnricher(deps: {
     windowEndMs?: number;
     userAddress?: string;
     fallbackMinQort?: number;
+    allowFetchData?: boolean;
+    dataSegment?: ArrayBuffer | Uint8Array;
   }): Promise<LotteryDerived> {
-    return enrich(args);
+    return enrich(args as any);
   };
 }

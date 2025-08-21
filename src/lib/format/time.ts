@@ -41,4 +41,3 @@ export function tzHint(): string {
   const mm = pad(Math.abs(offsetMin) % 60);
   return `UTC${sign}${hh}:${mm}`;
 }
-

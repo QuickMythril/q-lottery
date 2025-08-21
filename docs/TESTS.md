@@ -6,8 +6,8 @@
 
 Add to package.json scripts if missing:
 {
-  "scripts": {
-    "test": "vitest",
-    "test:ui": "vitest --ui"
-  }
+"scripts": {
+"test": "vitest",
+"test:ui": "vitest --ui"
+}
 }

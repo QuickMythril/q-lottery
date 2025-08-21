@@ -1,6 +1,7 @@
 # Implementation Plan v1.2 (Session wrap 2025-08-18)
 
 ## Shipped this session
+
 - **Chain discovery & enrichment**
   - Creator, winner, pot/payout, entry counts derived from Core endpoints.
   - Window-aware entry counting (unique senders with amount ≥ min within the open window).
@@ -22,6 +23,7 @@
   - Entries computed as “unique senders with amount **≥ min** within window”, per latest decision.
 
 ## Next up (v1.3)
+
 - **Enter button**
   - Implement `Enter` in Active cards: one-click `SEND_COIN` with exact min; disable when `userEntered`.
   - Post-send: refresh a single card (recompute pot, entries, badge).
@@ -38,6 +40,7 @@
   - Add unit tests for name resolver & enrichment edge-cases (no AT payout, no DEPLOY_AT, etc.).
 
 ## Guardrails
+
 - Never handle private keys; **all** actions use `qortalRequest`.
 - Keep **fetch bindings stable** (avoid re-creating functions in hooks → no flicker/loops).
 - Only use **global `qortalRequest`** bridge (no `window.parent/top`).

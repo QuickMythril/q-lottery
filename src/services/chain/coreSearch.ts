@@ -59,6 +59,34 @@ export function createCoreSearch(fetchJson: FetchJson) {
         info?.creator || info?.creatorAddress || info?.creatorPublicKeyAddress
       );
     },
+    /** Returns raw data segment bytes via /at/{addr}/data if not present in /at/{addr}. */
+    async getAtDataSegment(atAddress: string): Promise<Uint8Array | undefined> {
+      try {
+        const res = await fetchJson(`/at/${atAddress}/data`);
+        const obj = res && typeof res === 'object' ? res : {};
+        const b64 =
+          obj.dataBytesBase64 || obj.dataBase64 || obj.data || obj.bytesBase64;
+        const hex = obj.dataBytesHex || obj.dataHex || obj.bytesHex;
+        if (typeof b64 === 'string') {
+          // @ts-ignore
+          const bin =
+            typeof Buffer !== 'undefined'
+              ? Buffer.from(b64, 'base64')
+              : Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+          return bin instanceof Uint8Array ? bin : new Uint8Array(bin);
+        }
+        if (typeof hex === 'string') {
+          const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
+          const len = Math.floor(clean.length / 2);
+          const out = new Uint8Array(len);
+          for (let i = 0; i < len; i++)
+            out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+          return out;
+        }
+        if (Array.isArray(obj.dataBytes)) return new Uint8Array(obj.dataBytes);
+      } catch {}
+      return undefined;
+    },
   };
 }
 

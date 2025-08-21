@@ -8,11 +8,13 @@
   - `fetcher.test.ts` — ensures bound `fetch` in Hub environment.
 
 Run:
+
 ```
 npm test
 npm run build
 ```
 
 Tips:
+
 - To seed the History list visually, append `?fixtures=1` to the app URL.
 - If you set `VITE_LOTTERY_CODE_BYTES_BASE64`, tests still pass (env‑first loader).

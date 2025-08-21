@@ -157,11 +157,19 @@ export async function enrichLottery(args: EnrichArgs): Promise<LotteryDerived> {
   }
 
   return {
+    // Fields that may be filled by higher-level adapters; provide defaults to satisfy type
+    endsAt: undefined,
+    name: undefined,
+    description: undefined,
+    tags: undefined,
+    startedAt: undefined,
+    minQort,
+    // Derived values computed here
     creatorAddress: creator,
     entries,
     winnerAddress,
     potQort,
     payoutQort,
     userEntered,
-  };
+  } as LotteryDerived;
 }

@@ -3,6 +3,7 @@
 Use these when deploying test lotteries so we can compare behavior to historical patterns.
 
 ## A) 60 minutes, 0.10 QORT
+
 - Entry Window: **60**
 - Minimum Entry: **0.10**
 - Name: **Qortal Lottery – 1h**
@@ -10,6 +11,7 @@ Use these when deploying test lotteries so we can compare behavior to historical
 - Description: **Send exactly 0.10 QORT to enter. Multiple payments don’t increase odds.**
 
 ## B) 24 hours, 2.50 QORT
+
 - Entry Window: **1440**
 - Minimum Entry: **2.5**
 - Name: **Qortal Lottery – 24h**
@@ -17,6 +19,7 @@ Use these when deploying test lotteries so we can compare behavior to historical
 - Description: **Send exactly 2.50 QORT to enter. Multiple payments don’t increase odds.**
 
 ## C) 7 days, 5.20 QORT
+
 - Entry Window: **10080**
 - Minimum Entry: **5.2**
 - Name: **Qortal Lottery – 7d**

@@ -1,6 +1,7 @@
 # Data Sources & Derivations
 
 ## Core endpoints we rely on
+
 - `/transactions/search` — primary source for:
   - `DEPLOY_AT` → `creatorAddress`, metadata (name/description/tags).
   - `AT` payouts → winner (`recipient`) and payout amount (`amount`).
@@ -10,6 +11,7 @@
 - `GET_ACCOUNT_NAMES` (qortalRequest) — resolve human-readable names; use first entry as primary.
 
 ## Derivation rules
+
 - **Creator**: First/only `DEPLOY_AT.creatorAddress` for the AT.
 - **Winner**: `recipient` of the **last** `AT` payout (if any).
 - **Payout**: `amount` of that last `AT` payout.
@@ -21,13 +23,16 @@
   3. Most common incoming PAYMENT amount during the window.
 
 ## Window filtering
+
 - We use `startedAt` / `endsAt` from the adapter.
 - Filter all PAYMENTs to `windowStart ≤ tx.timestamp ≤ windowEnd` (or `cutoffTimestampMs` when enriching closed lots).
 - Note: nothing prevents users sending funds outside the window; these are **ignored** for entry counts.
 
 ## Endpoint compatibility
+
 Some Core nodes accept different parameter shapes. We query and merge results from:
+
 - `txType=PAYMENT & recipient=<AT>`
 - `txType=PAYMENT & recipientAddress=<AT>`
 - `txType=PAYMENT & address=<AT>`
-Results are de-duped by signature.
+  Results are de-duped by signature.

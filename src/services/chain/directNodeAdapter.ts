@@ -54,7 +54,7 @@ export class DirectNodeLotteryAdapter implements ChainLotteryAdapter {
 
   constructor(opts?: DirectNodeAdapterOptions) {
     this.baseUrl = opts?.baseUrl ?? '';
-    this.fetcher = getBoundFetch(opts?.fetchImpl);
+    this.fetcher = getBoundFetch(opts?.fetchImpl, { dedup: true });
     this.q = opts?.queryParams ?? {};
     this.endpoints = {
       active: opts?.endpoints?.active ?? DEFAULT_ENDPOINTS.active,

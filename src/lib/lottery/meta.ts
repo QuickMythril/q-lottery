@@ -1,6 +1,6 @@
 // Helpers to generate default name, tags, and description for LOTTERY ATs
 export function minutesToLabel(mins: number) {
-  if (!Number.isFinite(mins) || mins <= 0) return 'Custom';
+  if (!Number.isFinite(mins) || mins <= 0) return 'Loading...';
   const d = Math.floor(mins / (60 * 24));
   const h = Math.floor((mins % (60 * 24)) / 60);
   const m = Math.floor(mins % 60);

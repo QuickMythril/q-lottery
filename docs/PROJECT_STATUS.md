@@ -3,6 +3,7 @@
 **Scope:** Q‑Lottery MVP driven by GA2 canonical LOTTERY code; Hub-only Create→Deploy; byfunction discovery.
 
 ## Current state
+
 - **Create→Deploy:** ✅ Works in Hub Dev with canonical GA2 bytes. Bridges ensure compatibility:
   - `dataBytesBridge.ts` (spec-accurate u64 big‑endian builder).
   - `apiBridge.ts` (POST /at/create, tolerant to text/plain or JSON).
@@ -15,10 +16,12 @@
 - **Tests:** All green; GA2 single‑hash path enforced.
 
 ## Latest on‑chain test
+
 - **AT:** `ANMewBe1Hbh5sTCysmxx43pWKzN3fb5K4B` — `isSleeping: true`, `isFinished: false`, `hadFatalError: false`, `codeHash: GA2…`.
 - Two older **failed** test ATs (non‑GA2) present in history; kept as “failed” fixtures only.
 
 ## What’s left for MVP polish
+
 - Entry UX: **Enter button** (Hub payment) for each active AT; enforces “send exactly X QORT”.
 - Discover UI:
   - Show **min entry** with correct decimals.

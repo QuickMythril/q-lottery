@@ -77,7 +77,7 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
 
   constructor(opts?: QortalNodeAdapterOptions) {
     this.baseUrl = opts?.baseUrl ?? '';
-    this.fetcher = getBoundFetch(opts?.fetchImpl);
+    this.fetcher = getBoundFetch(opts?.fetchImpl, { dedup: true });
     this.defaultLimit = opts?.limit ?? 500;
     this.codehashes =
       opts?.codehashes && opts.codehashes.length > 0
@@ -165,14 +165,16 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
       for (const it of list) uniq.set(it.ATAddress, it);
     }
     if (uniq.size === 0) return [];
-    const raws = await Promise.all(
-      [...uniq.values()].map((s) => this.hydrate(s))
-    );
-    const items = (raws.filter(Boolean) as any[]).map((r: any) => ({
-      ...normalize(r),
-      failed: r.failed,
-    }));
-    return items.filter((it: any) => it.status !== 'ended' && !it.failed);
+    // Return summaries immediately; avoid per-AT hydration here
+    const items = [...uniq.values()]
+      .filter((s) => !s.isFinished && !s.hadFatalError)
+      .map((s) =>
+        normalize({
+          atAddress: s.ATAddress,
+          startedAt: s.creation,
+        } as any)
+      );
+    return items;
   }
 
   async listHistoricalLotteries(opts?: { limit?: number }) {

@@ -1,16 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Snackbar } from '@mui/material';
-
-type Toast = { id: number; message: string; type?: 'info' | 'success' | 'error' };
-
-let nextId = 1;
-type Listener = (t: Toast) => void;
-const listeners = new Set<Listener>();
-
-export function toast(message: string, type?: Toast['type']) {
-  const t: Toast = { id: nextId++, message, type };
-  for (const l of Array.from(listeners)) l(t);
-}
+import { addToastListener, removeToastListener } from './toastBus';
+import type { Toast } from './toastBus';
 
 export function Toaster() {
   const [items, setItems] = useState<Toast[]>([]);
@@ -22,9 +13,9 @@ export function Toaster() {
         setItems((prev) => prev.filter((x) => x.id !== t.id));
       }, 3000);
     };
-    listeners.add(on);
+    addToastListener(on);
     return () => {
-      listeners.delete(on);
+      removeToastListener(on);
     };
   }, []);
   return (
@@ -37,7 +28,13 @@ export function Toaster() {
           autoHideDuration={3000}
         >
           <Alert
-            severity={t.type === 'error' ? 'error' : t.type === 'success' ? 'success' : 'info'}
+            severity={
+              t.type === 'error'
+                ? 'error'
+                : t.type === 'success'
+                  ? 'success'
+                  : 'info'
+            }
             variant="filled"
             sx={{ width: '100%' }}
           >

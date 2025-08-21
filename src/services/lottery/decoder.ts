@@ -21,6 +21,7 @@ export interface DecodedLotteryData {
   minimumAmountAtoms: bigint;
   numberOfEntries: number;
   bestAddressBytes: Uint8Array; // 32 bytes (opaque; not base58 here)
+  sleepUntilTimestamp?: number; // unix ms if available
 }
 
 /** Decode the subset of fields we need for v1.1 surfaces. */
@@ -37,6 +38,15 @@ export function decodeLotteryDataSegment(
   const view = new DataView(buffer);
 
   const sleepMinutes = Number(readU64BE(view, U64.sleepMinutes));
+  const sleepUntilRaw = readU64BE(view, U64.sleepUntilTimestamp);
+  let sleepUntilTimestamp: number | undefined = Number(sleepUntilRaw);
+  if (
+    sleepUntilTimestamp &&
+    sleepUntilTimestamp > 0 &&
+    sleepUntilTimestamp < 1e12
+  ) {
+    sleepUntilTimestamp = sleepUntilTimestamp * 1000; // normalize seconds→ms
+  }
   const minimumAmountAtoms = readU64BE(view, U64.minimumAmount);
   const numberOfEntries = Number(readU64BE(view, U64.numberOfEntries));
 
@@ -51,6 +61,7 @@ export function decodeLotteryDataSegment(
     minimumAmountAtoms,
     numberOfEntries,
     bestAddressBytes,
+    sleepUntilTimestamp,
   };
 }
 

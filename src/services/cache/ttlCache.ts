@@ -26,4 +26,3 @@ export class TtlCache<K, V> {
     this.map.clear();
   }
 }
-

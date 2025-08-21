@@ -1,5 +1,13 @@
 // src/features/lottery/DeployLottery.tsx
 import { useState, lazy, Suspense } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { readLotteryCodeBytesBase64 } from '../../lib/lottery/codeSource';
 import { buildDataBytesBase64 } from '../../lib/lottery/dataBytesBridge';
 import { createAtCompat } from '../../lib/lottery/apiBridge';
@@ -65,7 +73,7 @@ export default function DeployLottery() {
         creationBytes,
         name: `Qortal Lottery – ${Math.round(sleepMinutes / 60)}h`,
         description: `Send exactly ${minQort} QORT to enter during the window. Multiple payments don't increase odds.`,
-        tags: `lottery, ${minQort}`,
+        tags: `lottery,${minQort}`,
         amount: meta.defaultFundingQort,
         assetId: meta.assetId,
         type: meta.type,
@@ -82,116 +90,152 @@ export default function DeployLottery() {
   const [showHistory, setShowHistory] = useState(false);
 
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-6">
-      <div className="rounded-xl border p-4 space-y-3 shadow-sm">
-        <h2 className="text-xl font-semibold">
-          Q‑Lottery — Create &amp; Deploy
-        </h2>
+    <Box sx={{ maxWidth: 960, mx: 'auto', p: 2, display: 'grid', gap: 3 }}>
+      <Box
+        sx={{
+          border: '1px solid',
+          borderColor: 'divider',
+          p: 2,
+          borderRadius: 2,
+        }}
+      >
+        <Typography variant="h6" fontWeight={600} gutterBottom>
+          Q‑Lottery — Create & Deploy
+        </Typography>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="flex flex-col">
-            <span className="text-sm">Entry window (minutes)</span>
-            <input
-              type="number"
-              value={sleepMinutes}
-              min={1}
-              onChange={(e) => {
-                setSleepMinutes(parseInt(e.target.value || '0', 10));
-                setFresh(false);
-              }}
-              className="border rounded p-2"
-            />
-          </label>
-          <label className="flex flex-col">
-            <span className="text-sm">Minimum entry (QORT)</span>
-            <input
-              type="number"
-              step="0.00000001"
-              value={minQort}
-              onChange={(e) => {
-                setMinQort(parseFloat(e.target.value || '0'));
-                setFresh(false);
-              }}
-              className="border rounded p-2"
-            />
-          </label>
-        </div>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <TextField
+            type="number"
+            label="Entry window (minutes)"
+            value={sleepMinutes}
+            inputProps={{ min: 1 }}
+            onChange={(e) => {
+              setSleepMinutes(parseInt(e.target.value || '0', 10));
+              setFresh(false);
+            }}
+            size="small"
+          />
+          <TextField
+            type="number"
+            label="Minimum entry (QORT)"
+            value={minQort}
+            inputProps={{ step: '0.00000001' }}
+            onChange={(e) => {
+              setMinQort(parseFloat(e.target.value || '0'));
+              setFresh(false);
+            }}
+            size="small"
+          />
+        </Stack>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+          <Button
             onClick={onBuild}
             disabled={busy !== 'idle'}
-            className="px-3 py-2 rounded bg-blue-600 text-white disabled:opacity-50"
+            variant="contained"
           >
             {busy === 'build' ? 'Building…' : 'Build'}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={onDeploy}
             disabled={!fresh || busy !== 'idle'}
-            className="px-3 py-2 rounded bg-green-600 text-white disabled:opacity-50"
+            color="success"
+            variant="contained"
           >
             {busy === 'deploy' ? 'Deploying…' : 'Deploy'}
-          </button>
+          </Button>
           {fresh && (
-            <span className="text-xs text-green-700">ready to deploy</span>
+            <Typography variant="caption" color="success.main">
+              ready to deploy
+            </Typography>
           )}
-        </div>
+        </Stack>
 
-        {error && <div className="text-red-600 text-sm">{error}</div>}
+        {error && (
+          <Alert severity="error" sx={{ my: 1 }}>
+            {error}
+          </Alert>
+        )}
 
-        <details className="mt-2">
-          <summary className="cursor-pointer">creationBytes</summary>
-          <textarea
-            readOnly
+        <Box sx={{ mt: 1 }}>
+          <Typography variant="subtitle2" sx={{ cursor: 'default', mb: 1 }}>
+            creationBytes
+          </Typography>
+          <TextField
             value={creationBytes}
-            className="w-full h-40 border rounded p-2 font-mono"
+            multiline
+            minRows={6}
+            InputProps={{ readOnly: true }}
+            fullWidth
           />
-        </details>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="grid grid-cols-1 gap-6">
-        <div className="rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="font-medium mb-2">Active</h3>
-            <button
-              className="text-sm text-blue-600"
-              onClick={() => setShowActive((v) => !v)}
-            >
+      <Box sx={{ display: 'grid', gap: 3 }}>
+        <Box
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            p: 2,
+            borderRadius: 2,
+          }}
+        >
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mb: 1 }}
+          >
+            <Typography fontWeight={600}>Active</Typography>
+            <Button size="small" onClick={() => setShowActive((v) => !v)}>
               {showActive ? 'Collapse' : 'Expand'}
-            </button>
-          </div>
-          {showActive && (
+            </Button>
+          </Stack>
+          <Box sx={{ display: showActive ? 'block' : 'none' }}>
             <Suspense
               fallback={
-                <div className="text-sm text-gray-500">loading active…</div>
+                <Typography variant="body2">loading active…</Typography>
               }
             >
               <ActiveList />
             </Suspense>
-          )}
-        </div>
+          </Box>
+        </Box>
 
-        <div className="rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="font-medium mb-2">History</h3>
-            <button
-              className="text-sm text-blue-600"
-              onClick={() => setShowHistory((v) => !v)}
-            >
+        <Box
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            p: 2,
+            borderRadius: 2,
+          }}
+        >
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mb: 1 }}
+          >
+            <Typography fontWeight={600}>History</Typography>
+            <Button size="small" onClick={() => setShowHistory((v) => !v)}>
               {showHistory ? 'Collapse' : 'Expand'}
-            </button>
-          </div>
+            </Button>
+          </Stack>
           {showHistory ? (
             <Suspense
               fallback={
-                <div className="text-sm text-gray-500">loading history…</div>
+                <Typography variant="body2">loading history…</Typography>
               }
             >
               <HistoryList />
             </Suspense>
           ) : null}
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 }

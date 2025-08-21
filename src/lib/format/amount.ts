@@ -14,4 +14,3 @@ export function formatQortFull(v?: number): string {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
   return v.toFixed(8);
 }
-

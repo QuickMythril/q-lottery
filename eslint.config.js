@@ -46,10 +46,7 @@ export default tseslint.config(
   },
   {
     // Tests often have unused args/placeholders
-    files: [
-      '**/__tests__/**/*.{ts,tsx}',
-      '**/*.test.{ts,tsx}',
-    ],
+    files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
     },

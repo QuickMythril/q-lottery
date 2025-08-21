@@ -4,6 +4,12 @@ import type { LotteryDetails } from './lottery';
 
 /** Fields we derive/enrich at runtime and surface in UI. */
 export interface LotteryDerived {
+  endsAt: any;
+  name: string | undefined;
+  description: string | undefined;
+  tags: string[] | undefined;
+  startedAt: any;
+  minQort: any;
   /** Deployer/creator address of the AT (from DEPLOY_AT tx). */
   creatorAddress?: string;
   /** Number of qualifying entries (>= minimum) observed by the AT. */

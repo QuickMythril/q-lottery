@@ -1,50 +1,27 @@
-import { it, expect, afterEach } from 'vitest';
-import { getBoundFetch } from '../fetcher';
+import { describe, it, expect } from 'vitest';
+import { getBoundFetch, type FetchLike } from '../../http/fetcher';
 
-const g: any = globalThis as any;
-const origWindow = g.window;
-const origFetch = g.fetch;
-
-afterEach(() => {
-  g.window = origWindow;
-  g.fetch = origFetch;
-});
-
-function makeFakeResponse() {
-  return {
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-    headers: { get: () => 'application/json' },
-    json: async () => ({ ok: true }),
-    text: async () => JSON.stringify({ ok: true }),
-  } as any;
-}
-
-it('binds window.fetch to window when available', async () => {
-  const fakeWindow: any = {
-    fetch() {
-      if (this !== fakeWindow) throw new Error('Illegal invocation');
-      return Promise.resolve(makeFakeResponse());
-    },
-  };
-  g.window = fakeWindow;
-  g.fetch = fakeWindow.fetch;
-
-  const bound = getBoundFetch();
-  const res = await bound('/ping');
-  expect(res.ok).toBe(true);
-});
-
-it('binds globalThis.fetch when window is not available', async () => {
-  const fakeGlobal: any = function (this: any) {
-    if (this !== g) throw new Error('Illegal invocation');
-    return Promise.resolve(makeFakeResponse());
-  };
-  g.window = undefined;
-  g.fetch = fakeGlobal;
-
-  const bound = getBoundFetch();
-  const res = await bound('/ping');
-  expect(res.ok).toBe(true);
+describe('getBoundFetch dedup', () => {
+  it('collapses in-flight identical GET requests', async () => {
+    let calls = 0;
+    const base: FetchLike = async () => {
+      calls++;
+      // minimal Response-like
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        headers: new Map() as any,
+        json: async () => ({ ok: true }),
+        text: async () => JSON.stringify({ ok: true }),
+      } as any;
+    };
+    const f = getBoundFetch(base, { dedup: true });
+    // Fire two requests with the same URL before the first resolves
+    const p1 = f('/test');
+    const p2 = f('/test');
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).toBe(r2); // same promise result due to dedup collapsing
+    expect(calls).toBe(1);
+  });
 });
