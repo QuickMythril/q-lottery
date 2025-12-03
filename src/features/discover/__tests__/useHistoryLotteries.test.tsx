@@ -32,6 +32,13 @@ const historyPages = [
   ],
 ];
 
+const runWithConcurrencyMock = vi.fn(
+  async (items: any[], limit: number, worker: any) => {
+    for (const item of items) await worker(item);
+    return { limit };
+  }
+);
+
 vi.mock('../../../services/chain/qortalNodeAdapter', () => ({
   QortalNodeLotteryAdapter: vi.fn().mockImplementation(() => {
     let call = 0;
@@ -59,6 +66,10 @@ vi.mock('../../../services/qortal/names', () => ({
   getPrimaryName: vi.fn().mockResolvedValue('Name'),
 }));
 
+vi.mock('../../../services/async/semaphore', () => ({
+  runWithConcurrency: (...args: any[]) => runWithConcurrencyMock(...(args as any)),
+}));
+
 describe('useHistoryLotteries', () => {
   it('loads history and enriches items', async () => {
     const { result } = renderHook(() => useHistoryLotteries());
@@ -80,5 +91,7 @@ describe('useHistoryLotteries', () => {
     item = result.current.items.find((i) => i.atAddress === 'AT-HIST-2')!;
     expect(item.entries).toBe(5);
     expect(result.current.hasMore).toBe(false);
+    expect(runWithConcurrencyMock).toHaveBeenCalled();
+    expect(runWithConcurrencyMock.mock.calls[0][1]).toBe(3);
   });
 });

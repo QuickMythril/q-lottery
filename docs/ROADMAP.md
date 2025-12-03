@@ -2,14 +2,14 @@
 
 ## Near-term (MVP polish)
 
-- [ ] **Validation guardrails:** enforce 10–43,200 minute window and 0.01–1000 QORT min entry in the form.
+- [x] **Validation guardrails:** enforce 10–43,200 minute window and 0.01–1000 QORT min entry in the form.
 - [ ] **Enter action:** one‑click Hub payment of _exact_ min QORT to AT address.
 - [ ] **Discover UI:** show min (up to 8 dp), window minutes, **Ends at** (UTC & local), and status mapping (**Open/Paying/Closed/Failed**).
 - [ ] **Hide Failed by default** with “Show Failed (#)” toggle preserved.
 - [ ] **Auto‑rebuild** creation bytes whenever inputs change; disable Deploy until fresh.
 - [ ] **Responsive polish**: mobile spacing, readable card layout.
 - [ ] **Error clarity**: plain language for create/deploy/payment failures.
-- [ ] **History load discipline:** add pagination/throttling for `/at/{addr}` hydration to avoid burst traffic.
+- [x] **History load discipline:** add pagination/throttling for `/at/{addr}` hydration to avoid burst traffic.
 
 ## Validation
 

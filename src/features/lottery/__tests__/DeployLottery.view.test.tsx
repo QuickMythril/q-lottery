@@ -2,11 +2,13 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DeployLottery from '../DeployLottery';
 
+const codeSourceMock = { value: 'AAA=', source: 'fallback' as 'fallback' | 'missing' };
+
 vi.mock('../../../lib/lottery/codeSource', () => ({
-  readLotteryCodeBytesBase64: () => ({ value: 'AAA=', source: 'fallback' }),
+  readLotteryCodeBytesBase64: () => codeSourceMock,
 }));
 
 vi.mock('../../../lib/lottery/dataBytesBridge', () => ({
@@ -54,5 +56,28 @@ describe('DeployLottery', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Deploying/i)).not.toBeInTheDocument()
     );
+  });
+
+  it('disables build/deploy when bounds are invalid', async () => {
+    render(<DeployLottery />);
+    const windowInput = screen.getByLabelText(/Entry window/i);
+    const minInput = screen.getByLabelText(/Minimum entry/i);
+    fireEvent.change(windowInput, { target: { value: '5' } });
+    fireEvent.change(minInput, { target: { value: '0' } });
+    expect(screen.getByText(/Minimum window is 10 minutes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Minimum entry is 0.01 QORT/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Build/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Deploy$/i })).toBeDisabled();
+  });
+
+  it('blocks build/deploy when code bytes are missing', async () => {
+    codeSourceMock.source = 'missing';
+    render(<DeployLottery />);
+    expect(
+      screen.getByText(/code bytes are missing or invalid/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Build/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Deploy$/i })).toBeDisabled();
+    codeSourceMock.source = 'fallback';
   });
 });

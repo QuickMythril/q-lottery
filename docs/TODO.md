@@ -10,13 +10,10 @@ Use this as the working checklist. Completed items should be removed when done.
 ## Refactors / cleanup (major changes)
 
 ## Bug fixes / correctness (highest priority)
-- Enforce Create/Deploy validation bounds with inline errors.
-- Handle missing code bytes gracefully (banner + disable Build/Deploy) or align docs/code if bundled-only.
-- Throttle historical hydration (bounded concurrency instead of unbounded `Promise.all`) to avoid node overload.
 
 ## Testing improvements
-- Unit tests: validation rules, missing-code guard, history hydration concurrency, enrichment edge cases (missing data bytes, no payout, min inference).
-- RTL smoke tests: Deploy form states (disabled reasons), Active/History tooltips and partial-data indicators.
+- Unit tests: enrichment edge cases (missing data bytes, no payout, min inference).
+- RTL smoke tests: Active/History tooltips and partial-data indicators.
 
 ## UI/UX polish (later)
 - Surface partial-data indicators and clearer error/warning copy on cards; add a post-deploy success cue.

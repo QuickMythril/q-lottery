@@ -22,13 +22,13 @@ npm run dev
 ## Configuration
 - **Code bytes:** bundled only (`src/lib/lottery/code.ts`). Env override is not used; no missing-bytes banner is shown.
 - **Deploy type & tags:** canonical `type` is `lottery` (lowercase); default tags are `lottery,<min>`.
-- **Validation bounds (intended):** entry window 10–43,200 minutes; minimum entry 0.01–1000 QORT. The current UI does not enforce these bounds yet—please stay within them to match the contract intent.
+- **Validation bounds:** entry window 10–43,200 minutes; minimum entry 0.01–1000 QORT. The UI enforces these bounds with inline errors.
 - **Post-deploy feedback:** current UX shows a toast and clears the “ready” flag; a richer success view is planned.
 
 ## Known gaps (current behavior)
-- History hydration calls `/at/{addr}` without throttling; pagination/throttling are pending.
-- Validation bounds are not enforced in the form yet.
-- Node URL override is manual (see above).
+- History is paginated with bounded enrichment; additional batching remains optional.
+- Post-deploy success view is minimal (toast + cleared “ready” flag).
+- No node URL override; app follows the Hub’s configured node (mock `qortalRequest` for local e2e).
 - React 19 + MUI 7 are in use; monitor for upstream regressions.
 
 ## Scripts

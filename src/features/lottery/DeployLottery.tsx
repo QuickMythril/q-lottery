@@ -15,6 +15,11 @@ import getLotteryMeta from '../../lib/lottery/metaBridge';
 import { buildDeployMetadata } from '../../lib/lottery/meta';
 import { deployAT } from '../../lib/qortal';
 
+const MIN_WINDOW_MINUTES = 10;
+const MAX_WINDOW_MINUTES = 43200;
+const MIN_ENTRY_QORT = 0.01;
+const MAX_ENTRY_QORT = 1000;
+
 // Lazy-load lists; works with either named or default exports
 type ActiveListProps = { onLoaded?: () => void };
 const ActiveList = lazy<React.ComponentType<ActiveListProps>>(() =>
@@ -36,13 +41,41 @@ export default function DeployLottery() {
   const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState<'idle' | 'build' | 'deploy'>('idle');
   const [error, setError] = useState<string>('');
+  const codeInfo = readLotteryCodeBytesBase64();
+  const codeMissing = codeInfo.source === 'missing';
+
+  const windowError = (() => {
+    if (!Number.isFinite(sleepMinutes)) return 'Enter window minutes.';
+    if (sleepMinutes < MIN_WINDOW_MINUTES)
+      return `Minimum window is ${MIN_WINDOW_MINUTES} minutes.`;
+    if (sleepMinutes > MAX_WINDOW_MINUTES)
+      return `Maximum window is ${MAX_WINDOW_MINUTES} minutes (30 days).`;
+    return '';
+  })();
+  const minError = (() => {
+    if (!Number.isFinite(minQort)) return 'Enter a QORT amount.';
+    if (minQort < MIN_ENTRY_QORT)
+      return `Minimum entry is ${MIN_ENTRY_QORT} QORT.`;
+    if (minQort > MAX_ENTRY_QORT)
+      return `Maximum entry is ${MAX_ENTRY_QORT} QORT.`;
+    return '';
+  })();
+  const hasValidationError = !!windowError || !!minError;
 
   async function onBuild() {
     setError('');
+    if (codeMissing) {
+      setError('Lottery code bytes missing; rebuild assets before deploying.');
+      return;
+    }
+    if (hasValidationError) {
+      setError(windowError || minError);
+      return;
+    }
     setBusy('build');
     setFresh(false);
     try {
-      const { value: codeBytesBase64 } = readLotteryCodeBytesBase64();
+      const codeBytesBase64 = codeInfo.value;
       const dataBytesBase64 = await buildDataBytesBase64(sleepMinutes, minQort);
       const { creationBytes: built } = await createAtCompat({
         ciyamAtVersion: 2,
@@ -63,6 +96,14 @@ export default function DeployLottery() {
 
   async function onDeploy() {
     setError('');
+    if (codeMissing) {
+      setError('Lottery code bytes missing; rebuild assets before deploying.');
+      return;
+    }
+    if (hasValidationError) {
+      setError(windowError || minError);
+      return;
+    }
     if (!creationBytes) {
       setError('Build first');
       return;
@@ -114,7 +155,16 @@ export default function DeployLottery() {
             type="number"
             label="Entry window (minutes)"
             value={sleepMinutes}
-            inputProps={{ min: 1 }}
+            inputProps={{
+              min: MIN_WINDOW_MINUTES,
+              max: MAX_WINDOW_MINUTES,
+              step: 1,
+            }}
+            error={!!windowError}
+            helperText={
+              windowError ||
+              `Bounds: ${MIN_WINDOW_MINUTES}–${MAX_WINDOW_MINUTES} minutes`
+            }
             onChange={(e) => {
               setSleepMinutes(parseInt(e.target.value || '0', 10));
               setFresh(false);
@@ -125,7 +175,16 @@ export default function DeployLottery() {
             type="number"
             label="Minimum entry (QORT)"
             value={minQort}
-            inputProps={{ step: '0.00000001' }}
+            inputProps={{
+              step: '0.00000001',
+              min: MIN_ENTRY_QORT,
+              max: MAX_ENTRY_QORT,
+            }}
+            error={!!minError}
+            helperText={
+              minError ||
+              `Bounds: ${MIN_ENTRY_QORT}–${MAX_ENTRY_QORT} QORT (min entry)`
+            }
             onChange={(e) => {
               setMinQort(parseFloat(e.target.value || '0'));
               setFresh(false);
@@ -137,14 +196,20 @@ export default function DeployLottery() {
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
           <Button
             onClick={onBuild}
-            disabled={busy !== 'idle'}
+            disabled={busy !== 'idle' || hasValidationError || codeMissing}
             variant="contained"
           >
             {busy === 'build' ? 'Building…' : 'Build'}
           </Button>
           <Button
             onClick={onDeploy}
-            disabled={!fresh || busy !== 'idle'}
+            disabled={
+              !fresh ||
+              busy !== 'idle' ||
+              hasValidationError ||
+              codeMissing ||
+              !creationBytes
+            }
             color="success"
             variant="contained"
           >
@@ -157,6 +222,12 @@ export default function DeployLottery() {
           )}
         </Stack>
 
+        {codeMissing && (
+          <Alert severity="error" sx={{ my: 1 }}>
+            Lottery code bytes are missing or invalid. Rebuild assets before
+            building or deploying.
+          </Alert>
+        )}
         {error && (
           <Alert severity="error" sx={{ my: 1 }}>
             {error}
