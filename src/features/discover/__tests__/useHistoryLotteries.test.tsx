@@ -67,7 +67,8 @@ vi.mock('../../../services/qortal/names', () => ({
 }));
 
 vi.mock('../../../services/async/semaphore', () => ({
-  runWithConcurrency: (...args: any[]) => runWithConcurrencyMock(...(args as any)),
+  runWithConcurrency: (items: any[], limit: number, worker: any) =>
+    runWithConcurrencyMock(items, limit, worker),
 }));
 
 describe('useHistoryLotteries', () => {
