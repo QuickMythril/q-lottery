@@ -4,6 +4,8 @@ import {
   generateDefaultName,
   generateTags,
   generateDescription,
+  LOTTERY_TYPE,
+  buildDeployMetadata,
 } from '../meta';
 
 describe('meta helpers', () => {
@@ -27,5 +29,13 @@ describe('meta helpers', () => {
   it('description includes exact amount guidance', () => {
     expect(generateDescription(3.14)).toContain('Send exactly 3.14 QORT');
     expect(generateDescription(3.14)).toContain('Multiple payments');
+  });
+
+  it('builds deploy metadata', () => {
+    const meta = buildDeployMetadata(1.23, 60);
+    expect(meta.type).toBe(LOTTERY_TYPE);
+    expect(meta.tags).toEqual(['lottery', '1.23']);
+    expect(meta.name).toContain('Qortal Lottery');
+    expect(meta.description).toContain('Send exactly 1.23 QORT');
   });
 });

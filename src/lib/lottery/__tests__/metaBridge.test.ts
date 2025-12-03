@@ -21,7 +21,7 @@ describe('metaBridge', () => {
     }, { virtual: true });
     const { getLotteryMeta } = await import('../metaBridge');
     const meta = await getLotteryMeta();
-    expect(meta.type).toBe('LOTTERY');
+    expect(meta.type).toBe('lottery');
     expect(meta.defaultFundingQort).toBe(0.2);
     expect(meta.assetId).toBe(0);
     vi.doUnmock('../meta');

@@ -8,14 +8,17 @@ export type LotteryMeta = {
 
 export async function getLotteryMeta(): Promise<LotteryMeta> {
   const fallback: LotteryMeta = {
-    type: 'LOTTERY',
+    type: 'lottery',
     defaultFundingQort: 0.2,
     assetId: 0,
   };
   try {
     const mod: any = await import('./meta');
     const type =
-      mod?.LOTTERY_AT_TYPE || mod?.LOTTERY_TYPE || mod?.TYPE || 'LOTTERY';
+      mod?.LOTTERY_AT_TYPE ||
+      mod?.LOTTERY_TYPE ||
+      mod?.TYPE ||
+      'lottery';
     const defaultFundingQort =
       mod?.DEFAULT_FUNDING_QORT ??
       mod?.DEFAULT_FUNDING ??

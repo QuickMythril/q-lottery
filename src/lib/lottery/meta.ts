@@ -1,4 +1,6 @@
 // Helpers to generate default name, tags, and description for LOTTERY ATs
+export const LOTTERY_TYPE = 'lottery';
+
 export function minutesToLabel(mins: number) {
   if (!Number.isFinite(mins) || mins <= 0) return 'Loading...';
   const d = Math.floor(mins / (60 * 24));
@@ -39,4 +41,13 @@ export function generateDescription(minQort: number) {
     `Send exactly ${n} QORT to enter during the window.`,
     `Multiple payments don’t increase odds.`,
   ].join(' ');
+}
+
+export function buildDeployMetadata(minQort: number, windowMinutes: number) {
+  return {
+    type: LOTTERY_TYPE,
+    name: generateDefaultName(windowMinutes),
+    tags: generateTags(minQort),
+    description: generateDescription(minQort),
+  };
 }

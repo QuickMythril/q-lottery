@@ -12,6 +12,7 @@ import { readLotteryCodeBytesBase64 } from '../../lib/lottery/codeSource';
 import { buildDataBytesBase64 } from '../../lib/lottery/dataBytesBridge';
 import { createAtCompat } from '../../lib/lottery/apiBridge';
 import getLotteryMeta from '../../lib/lottery/metaBridge';
+import { buildDeployMetadata } from '../../lib/lottery/meta';
 import { deployAT } from '../../lib/qortal';
 
 // Lazy-load lists; works with either named or default exports
@@ -69,11 +70,12 @@ export default function DeployLottery() {
     setBusy('deploy');
     try {
       const meta = await getLotteryMeta();
+      const deployMeta = buildDeployMetadata(minQort, sleepMinutes);
       await deployAT({
         creationBytes,
-        name: `Qortal Lottery – ${Math.round(sleepMinutes / 60)}h`,
-        description: `Send exactly ${minQort} QORT to enter during the window. Multiple payments don't increase odds.`,
-        tags: `lottery,${minQort}`,
+        name: deployMeta.name,
+        description: deployMeta.description,
+        tags: deployMeta.tags.join(','),
         amount: meta.defaultFundingQort,
         assetId: meta.assetId,
         type: meta.type,

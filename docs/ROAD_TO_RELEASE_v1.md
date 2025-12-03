@@ -12,7 +12,7 @@ We’ll unify the UI under MUI, decouple Active/History loading with clear skele
 - History hydration still runs unthrottled `/at/{addr}` calls; pagination/throttling pending.
 - Validation bounds (10–43,200 minutes; 0.01–1000 QORT) are intended but not enforced in the form yet.
 - Code bytes are bundled-only; no env override is in use.
-- Node URL override exists as an env but is not auto-wired into adapters.
+- Node URL follows the Hub’s configured node; no local env override remains (use a mock `qortalRequest` for local e2e).
 - Post-deploy feedback is minimal (toast/flag); richer success view is planned.
 
 ---
