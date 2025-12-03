@@ -7,6 +7,7 @@ export {
   getNodeInfo,
   waitForQortal,
   qortal,
+  hasQortalRequest,
 } from './qortal/index';
 
 // Simple helper (optional)

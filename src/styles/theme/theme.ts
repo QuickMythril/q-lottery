@@ -21,7 +21,7 @@ const commonThemeOptions = {
       lineHeight: 1.5,
       letterSpacing: '0.1px',
     },
-    button: { textTransform: 'none', fontWeight: 600 },
+    button: { textTransform: 'none' as const, fontWeight: 600 },
   },
   spacing: 8,
   shape: {
