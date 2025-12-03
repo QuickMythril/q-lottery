@@ -1,0 +1,58 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import DeployLottery from '../DeployLottery';
+
+vi.mock('../../../lib/lottery/codeSource', () => ({
+  readLotteryCodeBytesBase64: () => ({ value: 'AAA=', source: 'fallback' }),
+}));
+
+vi.mock('../../../lib/lottery/dataBytesBridge', () => ({
+  buildDataBytesBase64: vi.fn().mockResolvedValue('DATA'),
+}));
+
+vi.mock('../../../lib/lottery/apiBridge', () => ({
+  createAtCompat: vi.fn().mockResolvedValue({ creationBytes: 'CREATION' }),
+}));
+
+vi.mock('../../../lib/lottery/metaBridge', () => ({
+  __esModule: true,
+  default: vi.fn().mockResolvedValue({
+    type: 'lottery',
+    defaultFundingQort: 0.2,
+    assetId: 0,
+  }),
+  getLotteryMeta: vi.fn().mockResolvedValue({
+    type: 'lottery',
+    defaultFundingQort: 0.2,
+    assetId: 0,
+  }),
+}));
+
+vi.mock('../../../lib/qortal', () => ({
+  deployAT: vi.fn().mockResolvedValue({ atAddress: 'AT_DEPLOYED' }),
+}));
+
+describe('DeployLottery', () => {
+  it('builds and deploys when buttons clicked', async () => {
+    render(<DeployLottery />);
+    expect(screen.getByRole('button', { name: /Build/i })).toBeInTheDocument();
+
+    act(() => {
+      screen.getByRole('button', { name: /Build/i }).click();
+    });
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('CREATION')).toBeInTheDocument()
+    );
+
+    const deployBtn = screen.getAllByRole('button', { name: /^Deploy$/i })[0];
+    act(() => {
+      deployBtn.click();
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/Deploying/i)).not.toBeInTheDocument()
+    );
+  });
+});
