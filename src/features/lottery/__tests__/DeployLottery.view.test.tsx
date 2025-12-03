@@ -59,6 +59,9 @@ describe('DeployLottery', () => {
     expect(
       await screen.findByText(/Deployment sent for/i)
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Copy details/i })
+    ).toBeInTheDocument();
   });
 
   it('disables build/deploy when bounds are invalid', async () => {

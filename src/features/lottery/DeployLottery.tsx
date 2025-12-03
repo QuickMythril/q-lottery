@@ -7,6 +7,11 @@ import {
   Stack,
   TextField,
   Typography,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Divider,
 } from '@mui/material';
 import { readLotteryCodeBytesBase64 } from '../../lib/lottery/codeSource';
 import { buildDataBytesBase64 } from '../../lib/lottery/dataBytesBridge';
@@ -46,6 +51,7 @@ export default function DeployLottery() {
     minQort: number;
     windowMinutes: number;
   } | null>(null);
+  const [successOpen, setSuccessOpen] = useState(false);
   const codeInfo = readLotteryCodeBytesBase64();
   const codeMissing = codeInfo.source === 'missing';
 
@@ -70,6 +76,7 @@ export default function DeployLottery() {
   async function onBuild() {
     setError('');
     setSuccess(null);
+    setSuccessOpen(false);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
       return;
@@ -103,6 +110,7 @@ export default function DeployLottery() {
   async function onDeploy() {
     setError('');
     setSuccess(null);
+    setSuccessOpen(false);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
       return;
@@ -133,6 +141,7 @@ export default function DeployLottery() {
         minQort,
         windowMinutes: sleepMinutes,
       });
+      setSuccessOpen(true);
       setFresh(false);
       setCreationBytes('');
     } catch (e: any) {
@@ -348,6 +357,45 @@ export default function DeployLottery() {
           ) : null}
         </Box>
       </Box>
+
+      <Dialog open={successOpen} onClose={() => setSuccessOpen(false)}>
+        <DialogTitle>Deployment sent</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ display: 'grid', gap: 1.5, minWidth: 280 }}>
+            <div>
+              <strong>Name:</strong> {success?.name}
+            </div>
+            <div>
+              <strong>Minimum entry:</strong> {success?.minQort} QORT
+            </div>
+            <div>
+              <strong>Entry window:</strong> {success?.windowMinutes} minutes
+            </div>
+            <Divider />
+            <Typography variant="body2" color="text.secondary">
+              The lottery should appear in Active within a few blocks. You can
+              copy these details to share with others.
+            </Typography>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => {
+              const text = success
+                ? `${success.name} — min ${success.minQort} QORT, window ${success.windowMinutes} minutes`
+                : '';
+              if (navigator?.clipboard?.writeText && text) {
+                navigator.clipboard.writeText(text).catch(() => {});
+              }
+            }}
+          >
+            Copy details
+          </Button>
+          <Button onClick={() => setSuccessOpen(false)} autoFocus>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
