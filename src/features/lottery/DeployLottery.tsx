@@ -155,12 +155,20 @@ export default function DeployLottery() {
   const [showHistory, setShowHistory] = useState(false);
 
   return (
-    <Box sx={{ maxWidth: 960, mx: 'auto', p: 2, display: 'grid', gap: 3 }}>
+    <Box
+      sx={{
+        maxWidth: 960,
+        mx: 'auto',
+        p: { xs: 1.5, sm: 2 },
+        display: 'grid',
+        gap: 3,
+      }}
+    >
       <Box
         sx={{
           border: '1px solid',
           borderColor: 'divider',
-          p: 2,
+          p: { xs: 1.5, sm: 2 },
           borderRadius: 2,
           boxShadow: '0 10px 30px rgba(0,0,0,0.06)',
         }}

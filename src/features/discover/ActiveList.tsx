@@ -15,12 +15,16 @@ import {
   Tooltip,
   CircularProgress,
   Stack,
+  useMediaQuery,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 import { useActiveLotteries } from './hooks/useActiveLotteries';
 import { useFetchJson } from './hooks/useFetchJson';
 
 export function ActiveList() {
+  const muiTheme = useTheme();
+  const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'));
   const [userAddr, setUserAddr] = useState<string | undefined>(undefined);
   const [enterBusy, setEnterBusy] = useState<Record<string, boolean>>({});
   const [enterErr, setEnterErr] = useState<Record<string, string | undefined>>(
@@ -193,9 +197,9 @@ export function ActiveList() {
                   : 'Send exact amount to enter';
         return (
           <LotteryCard key={it.atAddress}>
-          <LotteryCardHeader
-            title={
-              <>
+            <LotteryCardHeader
+              title={
+                <>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <div style={{ fontWeight: 600 }}>
                     {it.name || it.atAddress}
@@ -226,7 +230,7 @@ export function ActiveList() {
                 </Stack>
               </>
             }
-            actions={
+              actions={
                 <>
                   {it.userEntered && (
                     <Chip size="small" color="success" label={"You're in"} />
@@ -238,7 +242,8 @@ export function ActiveList() {
                         disabled={!canEnter}
                         variant="contained"
                         color="success"
-                        size="small"
+                        size={isMobile ? 'medium' : 'small'}
+                        fullWidth={isMobile}
                       >
                         {busy ? 'Sending…' : 'Enter'}
                       </Button>
