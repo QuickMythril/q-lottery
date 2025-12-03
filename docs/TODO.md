@@ -16,7 +16,7 @@ Use this as the working checklist. Completed items should be removed when done.
 
 ## UI/UX polish (later)
 - Finalize MUI theming/spacing; ensure mobile-friendly Enter affordances and non-Hub guidance.
-- Add richer post-deploy success view/modal with lottery details and copy/share affordance.
+- Optionally expand the deploy success dialog with more details/share links (current: modal with copy).
 
 ## AT design checks
 - Confirm allowable parameter ranges in the AT code (window mins/maxes, entry min including 0, funding/pot when 0) to ensure UI/docs limits match contract rules.
