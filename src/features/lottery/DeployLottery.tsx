@@ -405,6 +405,17 @@ export default function DeployLottery() {
               The lottery should appear in Active within a few blocks. You can
               copy these details to share with others.
             </Typography>
+            <TextField
+              label="Share text"
+              value={
+                success
+                  ? `${success.name} — min ${success.minQort} QORT, window ${success.windowMinutes} minutes`
+                  : ''
+              }
+              multiline
+              minRows={2}
+              InputProps={{ readOnly: true }}
+            />
           </Box>
         </DialogContent>
         <DialogActions>
@@ -419,6 +430,17 @@ export default function DeployLottery() {
             }}
           >
             Copy details
+          </Button>
+          <Button
+            onClick={() => {
+              if (!success) return;
+              const text = `${success.name} — min ${success.minQort} QORT, window ${success.windowMinutes} minutes`;
+              if (navigator?.clipboard?.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+              }
+            }}
+          >
+            Copy share text
           </Button>
           <Button onClick={() => setSuccessOpen(false)} autoFocus>
             Close
