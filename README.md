@@ -21,7 +21,6 @@ npm run dev
 
 ## Configuration
 - **Code bytes:** bundled only (`src/lib/lottery/code.ts`). Env override is not used; no missing-bytes banner is shown.
-- **Node URL:** the app uses relative node endpoints (Hub proxy). `VITE_QORTAL_NODE_URL` exists but is **not** auto-read by the adapter; overriding requires wiring a base URL when constructing the adapter.
 - **Deploy type & tags:** canonical `type` is `lottery` (lowercase); default tags are `lottery,<min>`.
 - **Validation bounds (intended):** entry window 10–43,200 minutes; minimum entry 0.01–1000 QORT. The current UI does not enforce these bounds yet—please stay within them to match the contract intent.
 - **Post-deploy feedback:** current UX shows a toast and clears the “ready” flag; a richer success view is planned.

@@ -1,6 +1,6 @@
 # Q-Lottery Codebase Audit Report
 
-> Update note (2025-08-24): Code bytes are bundled-only (env override removed), canonical deploy `type` is `lottery` (lowercase), `VITE_QORTAL_NODE_URL` is not auto-wired into adapters, History hydration remains unthrottled, and form validation bounds (10–43,200 minutes; 0.01–1000 QORT) are intended but not yet enforced in the UI.
+> Update note (2025-08-24): Code bytes are bundled-only (env override removed), canonical deploy `type` is `lottery` (lowercase), History hydration remains unthrottled, and form validation bounds (10–43,200 minutes; 0.01–1000 QORT) are intended but not yet enforced in the UI.
 
 ## 1. Code Quality, Structure & Maintainability
 
@@ -102,7 +102,7 @@ Build & Tooling: Q-Lottery uses a modern frontend tooling stack. Vite is configu
 
 TypeScript Configuration: Although we didn’t see the full tsconfig.json, the codebase uses TypeScript’s features (interfaces, types, global.d.ts for global types like qortalRequest). The project likely has separate tsconfig for the app and possibly for tests or node (as hinted by the ESLint config and template). The use of Vitest with a vitest.config.ts[85][86] means testing respects the same module resolution and can use path aliases if any. The TS version is ~5.7, very up-to-date[87], ensuring compatibility with latest language features.
 
-Environment Variables: Vite’s env system is used for configurable endpoints. The app defines VITE_AT_CREATE_URL, VITE_LOTTERY_CODE_BYTES_BASE64, and VITE_QORTAL_NODE_URL with an example provided[88]. This is a good practice for flexibility: - VITE_AT_CREATE_URL allows pointing to a custom AT creation API if needed (defaults to /at/create on the node)[89]. - VITE_QORTAL_NODE_URL allows running the app against a remote Qortal node by prefixing all API calls with that URL[90]. In the current code, the adapter doesn’t automatically use this env, but it can be passed as an option. It might be beneficial to automatically use import.meta.env.VITE_QORTAL_NODE_URL in QortalNodeLotteryAdapter when constructing it, to save having to pass it manually. A small tweak could be: new QortalNodeLotteryAdapter({ baseUrl: import.meta.env.VITE_QORTAL_NODE_URL || '' }) so that if the env is set, all fetches go to that base. Nonetheless, the documentation of this feature is clear[90], and the fallback to relative URLs is appropriate for Qortal Hub (which proxies to localhost).
+Environment Variables: Vite’s env system is used for configurable endpoints. The app defines VITE_AT_CREATE_URL (defaults to /at/create on the node)[89]. Code bytes are bundled; no env override is used.
 
 Dependencies: The choice of libraries is appropriate for the app’s needs: - React & React-DOM 19 – as noted, very modern. React 19 brings improvements but ensure all other libs support it. - Material-UI v7 – offers robust UI components. - Jotai – a lightweight state management library. It’s included[91] but interestingly, we did not see obvious usage in the code excerpts. Possibly it’s used for some global state (maybe for managing toast state or sharing data between components without prop drilling). If it’s not being heavily used, it’s still a fine addition (small footprint and can simplify state). - qapp-core – likely a Qortal-specific helper library. This is a smart inclusion if it provides common utilities for Qortal apps (though we didn’t explicitly see its usage, it might handle things like connecting to the Hub or common request patterns). - i18next – for translations, which is forward-looking as mentioned. - react-router-dom v7 – presumably for navigation. If the app will expand beyond a single page (maybe to a dedicated page for lottery details), React Router will be useful. Currently, it seems the app is mostly a single view with conditional rendering, but having Router available is good for scalability.
 
@@ -116,7 +116,7 @@ Dev Experience: A few commendable points: - A .env.example is provided[88] to he
 
 Recommendation for Build/Config:
 
-- Leverage baseUrl env automatically: As mentioned, default the adapter to use VITE_QORTAL_NODE_URL if present, instead of requiring manual wiring. This is a one-line change that can prevent subtle issues where someone sets the env but forgets to pass the option. Since the env is global, using it directly in the adapter is reasonable.
+- (Removed) baseUrl env wiring: app uses relative endpoints through Hub; adapter accepts an explicit baseUrl if needed for tests/dev.
 
 - Monitor library versions: Keep an eye on the stability of React 19 and MUI 7 as they evolve. If any regressions or incompatibilities arise (for example, if React 19 changes some behavior around Suspense which your lazy loading relies on), be ready to update the code or stick to React 18 until 19 is officially released. The same goes for qapp-core if Qortal releases new SDK versions; ensure compatibility.
 

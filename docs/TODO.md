@@ -8,7 +8,7 @@ Use this as the working checklist. Completed items should be removed when done.
 - Monitor React 19 / MUI 7 compatibility and adjust if upstream changes introduce regressions.
 
 ## Refactors / cleanup (major changes)
-- Extract Active/History data loading into hooks/services; share meta/formatter helpers; add caches (names, deploy metadata, balances) and request deduping across views; wire `VITE_QORTAL_NODE_URL` into the adapter by default.
+- Extract Active/History data loading into hooks/services; share meta/formatter helpers; add caches (names, deploy metadata, balances) and request deduping across views.
 - Normalize deploy metadata helpers (name/tags/description/type) as a single source of truth.
 - Add History pagination/infinite scroll (UI + adapter cursor/limit) to avoid large bursts.
 
