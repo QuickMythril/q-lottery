@@ -1,20 +1,19 @@
-# Testing Notes
+# Testing Guide
 
-- **Vitest** for unit tests; coverage uses v8.
-- Key tests:
-  - `dataBytes.java-compat.test.ts` — validates layout and constants.
-  - `lottery_codebytes_from_history.test.ts` — decodes a historical `creationBytes` and asserts bundled `codeBytes` match chain.
-  - `adapter.test.ts` / `qortalNodeAdapter.test.ts` — contract for discovery adapters.
-  - `fetcher.test.ts` — ensures bound `fetch` in Hub environment.
+- Runner: **Vitest** (coverage: v8).
+- Commands:
+  - `npm test` — run test suite.
+  - `npm run test:watch` — watch mode.
+  - `npm run typecheck` — TS type check.
+  - `npm run lint` — ESLint.
 
-Run:
+Key coverage areas:
+- Data bytes encoding/layout (`dataBytes.test.ts`, `dataBytes.java-compat.test.ts`).
+- Create endpoint parsing (`createApi.test.ts`) and deploy wrapper (`deploy.test.ts`).
+- Adapter contracts (`adapter.test.ts`, `qortalNodeAdapter.test.ts`) and code hash verification (`lottery_codebytes_from_history.test.ts`).
+- Fetch binding/dedup (`fetcher.test.ts`), enrichment edge cases, and decoder tests.
 
-```
-npm test
-npm run build
-```
-
-Tips:
-
-- To seed the History list visually, append `?fixtures=1` to the app URL.
-- If you set `VITE_LOTTERY_CODE_BYTES_BASE64`, tests still pass (env‑first loader).
+Notes:
+- Bundled GA2 code bytes are asserted in tests (Base58(SHA-256) match); env override for code bytes is not used.
+- Use scripts like `decode_creation.mjs`, `extract_code_from_at.mjs`, and `b58_sha256.mjs` (in `scripts/`) to sanity-check on-chain artifacts if needed.
+- To seed History visually, append `?fixtures=1` when running the app.
