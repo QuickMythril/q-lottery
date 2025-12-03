@@ -12,6 +12,15 @@ export function qortal(): QortalRequestFn {
   return fn;
 }
 
+export function hasQortalRequest(): boolean {
+  try {
+    // @ts-ignore
+    return typeof qortalRequest === 'function';
+  } catch {
+    return false;
+  }
+}
+
 export async function waitForQortal(
   timeoutMs = 15000,
   intervalMs = 100

@@ -4,7 +4,7 @@ import { formatMinEntryQort, formatEndsLong, formatStatus } from './presenters';
 import { formatQortList, formatQortFull } from '../../lib/format/amount';
 import { createCoreSearch } from '../../services/chain/coreSearch';
 import { canEnterLottery } from '../../services/lottery/enter';
-import { getUserAccount } from '../../lib/qortal';
+import { getUserAccount, hasQortalRequest } from '../../lib/qortal';
 import { enterLottery } from '../../services/lottery/enter';
 import { toast } from '../../components/toastBus';
 import {
@@ -25,6 +25,7 @@ import { useFetchJson } from './hooks/useFetchJson';
 export function ActiveList() {
   const muiTheme = useTheme();
   const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'));
+  const hubAvailable = hasQortalRequest();
   const [userAddr, setUserAddr] = useState<string | undefined>(undefined);
   const [enterBusy, setEnterBusy] = useState<Record<string, boolean>>({});
   const [enterErr, setEnterErr] = useState<Record<string, string | undefined>>(
@@ -138,7 +139,12 @@ export function ActiveList() {
         <span>Active: {items.length}</span>
         {loading && <span aria-label="Loading active">Loading…</span>}
       </div>
-      {!userAddr && (
+      {!hubAvailable && (
+        <Alert severity="warning" variant="outlined">
+          Open inside Qortal Hub to authenticate and enter lotteries.
+        </Alert>
+      )}
+      {!userAddr && hubAvailable && (
         <Alert severity="info" variant="outlined">
           Authenticate in Qortal Hub to enter lotteries.
         </Alert>

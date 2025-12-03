@@ -18,7 +18,7 @@ import { buildDataBytesBase64 } from '../../lib/lottery/dataBytesBridge';
 import { createAtCompat } from '../../lib/lottery/apiBridge';
 import getLotteryMeta from '../../lib/lottery/metaBridge';
 import { buildDeployMetadata } from '../../lib/lottery/meta';
-import { deployAT } from '../../lib/qortal';
+import { deployAT, hasQortalRequest } from '../../lib/qortal';
 
 const MIN_WINDOW_MINUTES = 10;
 const MAX_WINDOW_MINUTES = 43200;
@@ -40,6 +40,7 @@ const HistoryList = lazy(() =>
 );
 
 export default function DeployLottery() {
+  const hubAvailable = hasQortalRequest();
   const [sleepMinutes, setSleepMinutes] = useState(60);
   const [minQort, setMinQort] = useState(0.1);
   const [creationBytes, setCreationBytes] = useState<string>('');
@@ -76,6 +77,10 @@ export default function DeployLottery() {
   async function onBuild() {
     setError('');
     setSuccess(null);
+    if (!hubAvailable) {
+      setError('Open inside Qortal Hub to build/deploy.');
+      return;
+    }
     setSuccessOpen(false);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
@@ -110,6 +115,10 @@ export default function DeployLottery() {
   async function onDeploy() {
     setError('');
     setSuccess(null);
+    if (!hubAvailable) {
+      setError('Open inside Qortal Hub to deploy.');
+      return;
+    }
     setSuccessOpen(false);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
@@ -227,7 +236,12 @@ export default function DeployLottery() {
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
           <Button
             onClick={onBuild}
-            disabled={busy !== 'idle' || hasValidationError || codeMissing}
+            disabled={
+              busy !== 'idle' ||
+              hasValidationError ||
+              codeMissing ||
+              !hubAvailable
+            }
             variant="contained"
           >
             {busy === 'build' ? 'Building…' : 'Build'}
@@ -239,7 +253,8 @@ export default function DeployLottery() {
               busy !== 'idle' ||
               hasValidationError ||
               codeMissing ||
-              !creationBytes
+              !creationBytes ||
+              !hubAvailable
             }
             color="success"
             variant="contained"
@@ -253,6 +268,11 @@ export default function DeployLottery() {
           )}
         </Stack>
 
+        {!hubAvailable && (
+          <Alert severity="warning" sx={{ my: 1 }}>
+            Open inside Qortal Hub to deploy lotteries. Build/Deploy are disabled outside Hub.
+          </Alert>
+        )}
         {codeMissing && (
           <Alert severity="error" sx={{ my: 1 }}>
             Lottery code bytes are missing or invalid. Rebuild assets before

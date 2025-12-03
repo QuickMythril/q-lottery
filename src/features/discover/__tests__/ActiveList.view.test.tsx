@@ -37,6 +37,7 @@ vi.mock('../hooks/useFetchJson', () => ({
 
 vi.mock('../../../lib/qortal', () => ({
   getUserAccount: vi.fn().mockResolvedValue({ address: 'QTEST' }),
+  hasQortalRequest: () => true,
 }));
 
 describe('ActiveList', () => {

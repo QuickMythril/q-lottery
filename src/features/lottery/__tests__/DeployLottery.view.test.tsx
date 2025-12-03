@@ -35,6 +35,7 @@ vi.mock('../../../lib/lottery/metaBridge', () => ({
 
 vi.mock('../../../lib/qortal', () => ({
   deployAT: vi.fn().mockResolvedValue({ atAddress: 'AT_DEPLOYED' }),
+  hasQortalRequest: () => true,
 }));
 
 describe('DeployLottery', () => {
