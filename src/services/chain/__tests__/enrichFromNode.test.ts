@@ -77,4 +77,118 @@ describe('createLotteryEnricher', () => {
     expect(res.payoutQort).toBe(7.5);
     expect(res.userEntered).toBe(true);
   });
+
+  it('falls back to /data when /at info lacks data bytes', async () => {
+    const at = 'QDATA';
+    const data = makeAtInfoWithData(3, 1.5);
+    const db: any = {};
+    db['/at/' + at] = { creation: 1000 }; // missing data bytes
+    db['/at/' + at + '/data'] = { dataBytesHex: data.dataBytesHex };
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          recipient: at,
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+        })
+    ] = { transactions: [{ sender: 'QA', recipient: at, amount: 1.5, timestamp: 1100 }] };
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          sender: at,
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+        })
+    ] = { transactions: [] };
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          address: at,
+          confirmationStatus: 'CONFIRMED',
+          limit: 0,
+        })
+    ] = { transactions: [{ type: 'DEPLOY_AT', tags: 'lottery,1.5' }] };
+
+    const enrich = createLotteryEnricher({
+      fetchJson: fakeFetch(db) as any,
+      getBalance: async () => 3.3,
+    });
+
+    const res = await enrich({
+      atAddress: at,
+      allowFetchData: true,
+    });
+    expect(res.minQort).toBeCloseTo(1.5);
+    expect(res.entries).toBe(3); // from data segment
+    expect(res.potQort).toBeCloseTo(3.3);
+    expect(res.winnerAddress).toBeUndefined();
+    expect(res.payoutQort).toBeUndefined();
+  });
+
+  it('infers min from deploy tags when data bytes are missing and still derives entries', async () => {
+    const at = 'QNODE';
+    const db: any = {};
+    db['/at/' + at] = { creation: 1000 }; // no data bytes
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          address: at,
+          confirmationStatus: 'CONFIRMED',
+          limit: 0,
+        })
+    ] = {
+      transactions: [
+        {
+          type: 'DEPLOY_AT',
+          tags: 'lottery,2.5',
+          description: 'Send exactly 2.5 QORT',
+          name: 'Q Lottery',
+        },
+      ],
+    };
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          recipient: at,
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+        })
+    ] = {
+      transactions: [
+        { sender: 'QA', recipient: at, amount: 2.5, timestamp: 1000 },
+        { sender: 'QB', recipient: at, amount: 1.0, timestamp: 900 },
+      ],
+    };
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          sender: at,
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+        })
+    ] = { transactions: [] };
+
+    const enrich = createLotteryEnricher({
+      fetchJson: fakeFetch(db) as any,
+      getBalance: async () => 0.75,
+    });
+
+    const res = await enrich({
+      atAddress: at,
+      userAddress: 'QA',
+    });
+    expect(res.minQort).toBeCloseTo(2.5);
+    expect(res.entries).toBe(1); // only payments >= min
+    expect(res.userEntered).toBe(true);
+    expect(res.winnerAddress).toBeUndefined();
+    expect(res.payoutQort).toBeUndefined();
+  });
 });
