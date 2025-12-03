@@ -132,7 +132,7 @@ export function ActiveList() {
           Refresh
         </Button>
         <span>Active: {items.length}</span>
-        {loading && <span>Loading…</span>}
+        {loading && <span aria-label="Loading active">Loading…</span>}
       </div>
       {!userAddr && (
         <Alert severity="info" variant="outlined">

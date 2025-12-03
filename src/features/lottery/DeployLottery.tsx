@@ -162,6 +162,7 @@ export default function DeployLottery() {
           borderColor: 'divider',
           p: 2,
           borderRadius: 2,
+          boxShadow: '0 10px 30px rgba(0,0,0,0.06)',
         }}
       >
         <Typography variant="h6" fontWeight={600} gutterBottom>

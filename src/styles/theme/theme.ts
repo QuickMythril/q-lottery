@@ -3,47 +3,29 @@ import { createTheme } from '@mui/material/styles';
 const commonThemeOptions = {
   typography: {
     fontFamily: ['Inter'].join(','),
-    h1: {
-      fontSize: '2rem',
-      fontWeight: 600,
-    },
-    h2: {
-      fontSize: '1.75rem',
-      fontWeight: 500,
-    },
-    h3: {
-      fontSize: '1.5rem',
-      fontWeight: 500,
-    },
-    h4: {
-      fontSize: '1.25rem',
-      fontWeight: 500,
-    },
-    h5: {
-      fontSize: '1rem',
-      fontWeight: 500,
-    },
-    h6: {
-      fontSize: '0.875rem',
-      fontWeight: 500,
-    },
+    h1: { fontSize: '2rem', fontWeight: 700 },
+    h2: { fontSize: '1.75rem', fontWeight: 600 },
+    h3: { fontSize: '1.5rem', fontWeight: 600 },
+    h4: { fontSize: '1.25rem', fontWeight: 600 },
+    h5: { fontSize: '1rem', fontWeight: 600 },
+    h6: { fontSize: '0.9rem', fontWeight: 600 },
     body1: {
       fontSize: '1rem',
       fontWeight: 400,
-      lineHeight: 1.5,
-      letterSpacing: '0.5px',
-    },
-
-    body2: {
-      fontSize: '0.875rem',
-      fontWeight: 400,
-      lineHeight: 1.4,
+      lineHeight: 1.6,
       letterSpacing: '0.2px',
     },
+    body2: {
+      fontSize: '0.9rem',
+      fontWeight: 400,
+      lineHeight: 1.5,
+      letterSpacing: '0.1px',
+    },
+    button: { textTransform: 'none', fontWeight: 600 },
   },
   spacing: 8,
   shape: {
-    borderRadius: 4,
+    borderRadius: 8,
   },
   breakpoints: {
     values: {
@@ -54,17 +36,49 @@ const commonThemeOptions = {
       xl: 1536,
     },
   },
-  MuiDialog: {
-    styleOverrides: {
-      paper: {
-        backgroundImage: 'none',
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+          paddingInline: 14,
+        },
+        sizeSmall: {
+          paddingInline: 10,
+        },
       },
     },
-  },
-  MuiPopover: {
-    styleOverrides: {
-      paper: {
-        backgroundImage: 'none',
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+          boxShadow:
+            '0 12px 35px rgba(0,0,0,0.05), 0 2px 6px rgba(0,0,0,0.05)',
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 12,
+          backgroundImage: 'none',
+        },
+      },
+    },
+    MuiPopover: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 10,
+          backgroundImage: 'none',
+        },
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          fontSize: '0.85rem',
+          borderRadius: 8,
+        },
       },
     },
   },
@@ -75,16 +89,16 @@ const lightTheme = createTheme({
   palette: {
     mode: 'light',
     primary: {
-      main: 'rgb(63, 81, 181)',
-      dark: 'rgb(113, 198, 212)',
-      light: 'rgb(180, 200, 235)',
+      main: '#2563eb', // blue 600
+      dark: '#1d4ed8',
+      light: '#60a5fa',
     },
     secondary: {
-      main: 'rgba(194, 222, 236, 1)',
+      main: '#0ea5e9', // cyan 500
     },
     background: {
-      default: 'rgba(250, 250, 250, 1)',
-      paper: 'rgb(220, 220, 220)', // darker card background
+      default: '#f8fafc',
+      paper: '#ffffff',
     },
     text: {
       primary: 'rgba(0, 0, 0, 0.87)', // 87% black (slightly softened)
@@ -98,20 +112,20 @@ const darkTheme = createTheme({
   palette: {
     mode: 'dark',
     primary: {
-      main: 'rgb(100, 155, 240)',
-      dark: 'rgb(45, 92, 201)',
-      light: 'rgb(130, 185, 255)',
+      main: '#60a5fa',
+      dark: '#1e3a8a',
+      light: '#93c5fd',
     },
     secondary: {
-      main: 'rgb(69, 173, 255)',
+      main: '#22d3ee', // cyan 400
     },
     background: {
-      default: 'rgb(49, 51, 56)',
-      paper: 'rgb(62, 64, 68)',
+      default: '#0f172a',
+      paper: '#111827',
     },
     text: {
       primary: 'rgb(255, 255, 255)',
-      secondary: 'rgb(179, 179, 179)',
+      secondary: 'rgba(255,255,255,0.7)',
     },
   },
 });
