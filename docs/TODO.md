@@ -15,7 +15,7 @@ Use this as the working checklist. Completed items should be removed when done.
 - None pending.
 
 ## UI/UX polish (later)
-- Finalize MUI theming/spacing; add richer post-deploy share links if needed.
+- Finalize MUI theming/spacing.
 - Optionally expand the deploy success dialog with more details/share links (current: modal with copy).
 
 ## AT design checks
