@@ -18,10 +18,10 @@
 
 ## Core Conventions
 
-- **Type:** `LOTTERY` (uppercase) for discoverability.
+- **Type:** `lottery` (lowercase) for discoverability; tags `lottery,<min>`.
 - **Bridge:** Use only the injected Hub `qortalRequest` (no `window.top/parent`).
 - **Create endpoint:** `/at/create` must accept **text/plain** or **JSON**.
-- **Bytes source:** Env-first `VITE_LOTTERY_CODE_BYTES_BASE64`; bundled fallback with SHA-256 note.
+- **Bytes source:** Bundled bytes in `src/lib/lottery/code.ts` (no env override).
 - **Default funding:** `0.20 QORT`, `assetId = 0 (QORT)`.
 - **Copy:** “Send exactly X QORT. Multiple payments don’t increase odds.”
 
@@ -57,6 +57,6 @@ A11y basics; error clarity; docs; pagination for History; semantic version bump 
 - Endpoint variability → dual parser + clear messages.
 - AT state inference → prefer explicit state; conservative fallbacks.
 - Mis-send risk → prominent “exact amount” copy + confirm step.
-- Missing bytes → banner + disabled Deploy until configured.
+- Missing bytes → not expected (bundled bytes shipped); if replaced in future, surface clear warning before Build/Deploy.
 
 **End.**

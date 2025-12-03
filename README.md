@@ -1,95 +1,40 @@
-# React + TypeScript + Vite
+# Q-Lottery
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite app for creating, discovering, and entering Qortal Lottery ATs.
 
-Currently, two official plugins are available:
+## Overview
+- Create & deploy a Lottery AT with a configurable entry window and minimum entry amount.
+- Discover active and historical lotteries.
+- Enter active lotteries via Qortal Hub (exact-amount SEND_QORT).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Requirements
+- Node.js 18+ (develop/build).
+- Qortal Hub (Dev Mode) for deploy/enter actions; browsing works with a reachable node API.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-});
+## Running
+```bash
+npm install
+npm run dev
 ```
+- Open inside Qortal Hub so `qortalRequest` is available. In a regular browser, create/deploy/enter will fail due to missing Hub API.
+- Production build: `npm run build` (outputs to `dist/`).
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Configuration
+- **Code bytes:** bundled only (`src/lib/lottery/code.ts`). Env override is not used; no missing-bytes banner is shown.
+- **Node URL:** the app uses relative node endpoints (Hub proxy). `VITE_QORTAL_NODE_URL` exists but is **not** auto-read by the adapter; overriding requires wiring a base URL when constructing the adapter.
+- **Deploy type & tags:** canonical `type` is `lottery` (lowercase); default tags are `lottery,<min>`.
+- **Validation bounds (intended):** entry window 10–43,200 minutes; minimum entry 0.01–1000 QORT. The current UI does not enforce these bounds yet—please stay within them to match the contract intent.
+- **Post-deploy feedback:** current UX shows a toast and clears the “ready” flag; a richer success view is planned.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x';
-import reactDom from 'eslint-plugin-react-dom';
+## Known gaps (current behavior)
+- History hydration calls `/at/{addr}` without throttling; pagination/throttling are pending.
+- Validation bounds are not enforced in the form yet.
+- Node URL override is manual (see above).
+- React 19 + MUI 7 are in use; monitor for upstream regressions.
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-});
-```
-
-## Internationalization of the app (I18N)
-
-This template supports internationalization (i18n) using [i18next](https://www.i18next.com/), allowing seamless translation of UI text into multiple languages.
-The setup includes modularized translation files (namespaces), language detection, context and runtime language switching.
-
-Files with translation are in `src/i18n/locales/<locale>` folder.
-
-`core` namespace is already present and active.
-
-## Q-Lottery MVP Notes
-
-1. Replace `LOTTERY_CODE_BYTES_BASE64` in `src/lib/lottery/code.ts` with your precompiled Lottery AT bytes (Base64). Keep its SHA-256 in the README for audit.
-2. Configure AT creation endpoint via `VITE_AT_CREATE_URL` (defaults to `/at/create`).
-3. Open inside Qortal so `window.qortalRequest` is available for `DEPLOY_AT`.
-4. Form validates: 10 ≤ minutes ≤ 43200, 0.01 ≤ min QORT ≤ 1000.
-
-### DEPLOY_AT fields (recommended defaults)
-
-- **name** (≤200): default `Q-Lottery <duration>`.
-- **description** (≤2000): short explanation of min entry & window.
-- **tags** (≤200): `q-lottery, lottery, at` (comma-separated).
-- **creationBytes**: from `/at/create` (text/plain or JSON).
-- **amount**: QORT to fund the AT on creation (commonly `0.2`).
-- **assetId**: `0` for QORT.
-- **type** (≤200): canonical `lottery` (used for search/grouping).
-
-API:
-
-- **POST /at/create** → returns **text/plain** by default (creation bytes), app also accepts JSON `{ creationBytes: string }`.
-  \n\n> Note: The app now prefers `VITE_LOTTERY_CODE_BYTES_BASE64`. If absent, a banner warns and Create/Deploy are disabled.\n
-
-## Configuring Qortal Node URL
-
-The app fetches lottery and transaction data from a Qortal node. By default it targets `http://localhost:12391`.
-
-You can override this via an environment variable when running dev or build:
-
-- `VITE_QORTAL_NODE_URL` (e.g. `VITE_QORTAL_NODE_URL=http://localhost:12391 npm run dev`)
-
-At runtime, you can also define `window.QORTAL_NODE_URL` to point to a different node.
+## Scripts
+- `npm run dev` — start Vite dev server.
+- `npm run build` — type-check then build.
+- `npm run test` — Vitest test suite.
+- `npm run typecheck` — TypeScript type check.
+- `npm run lint` / `npm run format` — lint/format.

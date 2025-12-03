@@ -8,6 +8,13 @@
 
 We’ll unify the UI under MUI, decouple Active/History loading with clear skeletons, tame per-card network usage (batch/cache/concurrency cap), improve time & amount display, surface errors without noise, harden Enter button states/affordances, and normalize naming/casing. Done right, users get fast, consistent cards with honest state and crisp copy.
 
+**Current caveats (2025-08-24):**
+- History hydration still runs unthrottled `/at/{addr}` calls; pagination/throttling pending.
+- Validation bounds (10–43,200 minutes; 0.01–1000 QORT) are intended but not enforced in the form yet.
+- Code bytes are bundled-only; no env override is in use.
+- Node URL override exists as an env but is not auto-wired into adapters.
+- Post-deploy feedback is minimal (toast/flag); richer success view is planned.
+
 ---
 
 ## Objectives (What “good” looks like)

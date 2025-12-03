@@ -11,6 +11,7 @@
 - ✅ **Performance:** Removed blocking hydration of Active list; reduced per‑AT calls by moving `minQort/endsAt/name/desc/tags` into the enricher and dropping redundant fetches.
 - ✅ **UX polish (partial):** MUI surfaces on Discover, global Toaster, tidy time/amount formatters, inline “missing details” hint, improved “Enter” affordances (still room to refine tooltip behavior & reuse).
 - ⚠️ **Still to do:** Decouple History load from Active; unify Deploy page under MUI; standardize “Enter” tooltip for mobile; delete dead code / imports; optional fetch de‑dup; basic tests for new utilities; a pass on copy & casing consistency.
+- ⚠️ **Note:** History hydration still uses unthrottled `/at/{addr}` calls; pagination/throttling remain pending.
 
 ---
 
