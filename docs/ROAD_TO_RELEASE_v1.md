@@ -12,7 +12,7 @@ We’ll unify the UI under MUI, decouple Active/History loading with clear skele
 - History pagination/infinite scroll is in place with bounded enrichment; further batching/tuning is optional.
 - Code bytes are bundled-only; no env override is in use.
 - Node URL follows the Hub’s configured node; no local env override remains (use a mock `qortalRequest` for local e2e).
-- Post-deploy feedback is minimal (toast/flag); richer success view is planned.
+- Post-deploy feedback now shows a success alert with copyable details; a richer success modal is still planned.
 
 ---
 

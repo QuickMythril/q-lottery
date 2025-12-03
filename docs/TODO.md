@@ -15,7 +15,6 @@ Use this as the working checklist. Completed items should be removed when done.
 - None pending.
 
 ## UI/UX polish (later)
-- Surface partial-data indicators and clearer error/warning copy on cards; add a post-deploy success cue.
 - Finalize MUI theming/spacing; ensure mobile-friendly Enter affordances and non-Hub guidance.
 - Add richer post-deploy success view/modal with lottery details and copy/share affordance.
 

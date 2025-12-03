@@ -56,6 +56,9 @@ describe('DeployLottery', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Deploying/i)).not.toBeInTheDocument()
     );
+    expect(
+      await screen.findByText(/Deployment sent for/i)
+    ).toBeInTheDocument();
   });
 
   it('disables build/deploy when bounds are invalid', async () => {

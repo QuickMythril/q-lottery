@@ -14,6 +14,7 @@ import {
   Skeleton,
   Tooltip,
   CircularProgress,
+  Stack,
 } from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 import { useActiveLotteries } from './hooks/useActiveLotteries';
@@ -133,6 +134,11 @@ export function ActiveList() {
         <span>Active: {items.length}</span>
         {loading && <span>Loading…</span>}
       </div>
+      {!userAddr && (
+        <Alert severity="info" variant="outlined">
+          Authenticate in Qortal Hub to enter lotteries.
+        </Alert>
+      )}
       {error && <Alert severity="error">{String(error)}</Alert>}
       {loading && !error && (
         <>
@@ -173,6 +179,7 @@ export function ActiveList() {
         if (!it.tags || it.tags.length === 0) missing.push('tags');
         const isLoading =
           !!loadingItem[it.atAddress] || typeof it.endsAt !== 'number';
+        const hasGaps = missing.length > 0;
         const tooltipReason = it.userEntered
           ? 'Already entered'
           : windowClosed
@@ -186,15 +193,20 @@ export function ActiveList() {
                   : 'Send exact amount to enter';
         return (
           <LotteryCard key={it.atAddress}>
-            <LotteryCardHeader
-              title={
-                <>
+          <LotteryCardHeader
+            title={
+              <>
+                <Stack direction="row" spacing={1} alignItems="center">
                   <div style={{ fontWeight: 600 }}>
                     {it.name || it.atAddress}
                   </div>
-                  {isLoading && (
+                  {(isLoading || hasGaps) && (
                     <Tooltip
-                      title={`Some details are still loading${missing.length ? ': ' + missing.join(', ') : ''}`}
+                      title={
+                        hasGaps
+                          ? `Some details are missing: ${missing.join(', ')}`
+                          : 'Some details are still loading'
+                      }
                     >
                       <CircularProgress
                         size={14}
@@ -203,9 +215,18 @@ export function ActiveList() {
                       />
                     </Tooltip>
                   )}
-                </>
-              }
-              actions={
+                  {hasGaps && (
+                    <Chip
+                      size="small"
+                      color="warning"
+                      variant="outlined"
+                      label="Data incomplete"
+                    />
+                  )}
+                </Stack>
+              </>
+            }
+            actions={
                 <>
                   {it.userEntered && (
                     <Chip size="small" color="success" label={"You're in"} />

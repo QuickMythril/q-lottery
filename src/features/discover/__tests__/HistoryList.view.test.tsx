@@ -82,6 +82,7 @@ describe('HistoryList', () => {
     });
     render(<HistoryList />);
     const spinner = await screen.findByRole('progressbar');
+    expect(await screen.findByText(/Data incomplete/i)).toBeInTheDocument();
     fireEvent.mouseOver(spinner);
     expect(
       await screen.findByText(/Some details are still loading/i)

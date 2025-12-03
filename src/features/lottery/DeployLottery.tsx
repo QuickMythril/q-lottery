@@ -41,6 +41,11 @@ export default function DeployLottery() {
   const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState<'idle' | 'build' | 'deploy'>('idle');
   const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState<{
+    name: string;
+    minQort: number;
+    windowMinutes: number;
+  } | null>(null);
   const codeInfo = readLotteryCodeBytesBase64();
   const codeMissing = codeInfo.source === 'missing';
 
@@ -64,6 +69,7 @@ export default function DeployLottery() {
 
   async function onBuild() {
     setError('');
+    setSuccess(null);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
       return;
@@ -96,6 +102,7 @@ export default function DeployLottery() {
 
   async function onDeploy() {
     setError('');
+    setSuccess(null);
     if (codeMissing) {
       setError('Lottery code bytes missing; rebuild assets before deploying.');
       return;
@@ -121,7 +128,13 @@ export default function DeployLottery() {
         assetId: meta.assetId,
         type: meta.type,
       });
+      setSuccess({
+        name: deployMeta.name,
+        minQort,
+        windowMinutes: sleepMinutes,
+      });
       setFresh(false);
+      setCreationBytes('');
     } catch (e: any) {
       setError(e?.message || String(e));
     } finally {
@@ -226,6 +239,32 @@ export default function DeployLottery() {
           <Alert severity="error" sx={{ my: 1 }}>
             Lottery code bytes are missing or invalid. Rebuild assets before
             building or deploying.
+          </Alert>
+        )}
+        {success && (
+          <Alert
+            severity="success"
+            sx={{ my: 1, display: 'flex', alignItems: 'center', gap: 1 }}
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  const text = [
+                    success.name,
+                    `Min: ${success.minQort} QORT`,
+                    `Window: ${success.windowMinutes} minutes`,
+                  ].join(' | ');
+                  if (navigator?.clipboard?.writeText) {
+                    navigator.clipboard.writeText(text).catch(() => {});
+                  }
+                }}
+              >
+                Copy details
+              </Button>
+            }
+          >
+            Deployment sent for <strong style={{ marginLeft: 4 }}>{success.name}</strong>. It
+            should appear in Active shortly.
           </Alert>
         )}
         {error && (

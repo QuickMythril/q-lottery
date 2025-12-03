@@ -9,6 +9,7 @@ import {
   Skeleton,
   Tooltip,
   CircularProgress,
+  Stack,
 } from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
 import { useHistoryLotteries } from './hooks/useHistoryLotteries';
@@ -97,22 +98,32 @@ export function HistoryList() {
             <LotteryCardHeader
               title={
                 <>
-                  <span
-                    style={{ fontWeight: 600, textTransform: 'capitalize' }}
-                  >
-                    {it.name || it.atAddress}
-                  </span>
-                  {hasGaps && (
-                    <Tooltip
-                      title={`Some details are still loading: ${missing.join(', ')}`}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <span
+                      style={{ fontWeight: 600, textTransform: 'capitalize' }}
                     >
-                      <CircularProgress
-                        size={14}
-                        thickness={6}
-                        sx={{ color: '#64748b' }}
+                      {it.name || it.atAddress}
+                    </span>
+                    {hasGaps && (
+                      <Tooltip
+                        title={`Some details are still loading: ${missing.join(', ')}`}
+                      >
+                        <CircularProgress
+                          size={14}
+                          thickness={6}
+                          sx={{ color: '#64748b' }}
+                        />
+                      </Tooltip>
+                    )}
+                    {hasGaps && (
+                      <Chip
+                        size="small"
+                        color="warning"
+                        variant="outlined"
+                        label="Data incomplete"
                       />
-                    </Tooltip>
-                  )}
+                    )}
+                  </Stack>
                 </>
               }
             />

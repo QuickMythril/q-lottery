@@ -27,7 +27,7 @@ npm run dev
 
 ## Known gaps (current behavior)
 - History is paginated with bounded enrichment; additional batching remains optional.
-- Post-deploy success view is minimal (toast + cleared “ready” flag).
+- Post-deploy success view is basic (success alert + copy details); a richer modal is optional.
 - No node URL override; app follows the Hub’s configured node (mock `qortalRequest` for local e2e).
 - React 19 + MUI 7 are in use; monitor for upstream regressions.
 
