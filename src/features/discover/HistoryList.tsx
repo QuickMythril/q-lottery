@@ -1,14 +1,7 @@
 // src/features/discover/HistoryList.tsx
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QortalNodeLotteryAdapter } from '../../services/chain/qortalNodeAdapter';
-import { createUiEnricher } from './createUiEnricher';
-import { getQortBalance } from '../../services/qortal/balance';
-import { getBoundFetch } from '../../services/http/fetcher';
+import { useState } from 'react';
 import { formatMinEntryQort, formatEndsLong, formatStatus } from './presenters';
 import { formatQortList, formatQortFull } from '../../lib/format/amount';
-import { getPrimaryName } from '../../services/qortal/names';
-import { TtlCache } from '../../services/cache/ttlCache';
-import { runWithConcurrency } from '../../services/async/semaphore';
 import {
   Alert,
   Button,
@@ -18,121 +11,11 @@ import {
   CircularProgress,
 } from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
-
-type Item = {
-  atAddress: string;
-  name?: string;
-  description?: string;
-  tags?: string[];
-  minQort?: number;
-  status?: string;
-  failed?: boolean;
-  startedAt?: number;
-  endsAt?: number;
-  // derived
-  creatorAddress?: string;
-  entries?: number;
-  potQort?: number;
-  payoutQort?: number;
-  winnerAddress?: string;
-};
-
-function useFetchJson() {
-  const fetcherRef = useMemo(
-    () => getBoundFetch(undefined, { dedup: true }),
-    []
-  );
-  return useMemo(() => {
-    return async (path: string, params?: any) => {
-      const url = path;
-      if (params) {
-        const sp = new URLSearchParams();
-        for (const [k, v] of Object.entries(params)) sp.set(k, String(v));
-        return fetcherRef(url + '?' + sp.toString());
-      }
-      return fetcherRef(url);
-    };
-  }, [fetcherRef]);
-}
+import { useHistoryLotteries } from './hooks/useHistoryLotteries';
 
 export function HistoryList() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
   const [showFailed, setShowFailed] = useState(false);
-
-  const fetchJson = useFetchJson();
-  const nameCacheRef = useMemo(
-    () => new TtlCache<string, string | undefined>(10 * 60_000),
-    []
-  );
-  const enrichForUi = useMemo(
-    () =>
-      createUiEnricher({
-        fetchJson: async (path, params) => {
-          const res = await fetchJson(path, params);
-          const json = await (res as any).json();
-          return json;
-        },
-        getBalance: getQortBalance,
-      }),
-    [fetchJson]
-  );
-
-  const ensureName = useCallback(
-    async (addr?: string) => {
-      if (!addr) return;
-      if (names[addr]) return;
-      const n = await nameCacheRef.getOrFetch(addr, () => getPrimaryName(addr));
-      if (n) setNames((prev) => ({ ...prev, [addr]: n }));
-    },
-    [names, nameCacheRef]
-  );
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const adapter = new QortalNodeLotteryAdapter();
-      const { items } = await adapter.listHistoricalLotteries({ limit: 500 });
-      const base: Item[] = items.map((it: any) => ({
-        atAddress: it.atAddress,
-        name: it.name,
-        minQort: it.minQort,
-        status: it.status,
-        failed: (it as any).failed === true,
-        startedAt: it.startedAt,
-        endsAt: it.endsAt,
-      }));
-      base.sort((a, b) => (b.endsAt || 0) - (a.endsAt || 0));
-      setItems(base);
-      setLoading(false);
-      // Enrich with modest parallelism when user expands History
-      await runWithConcurrency(base, 2, async (it) => {
-        try {
-          const derived = await enrichForUi({
-            atAddress: it.atAddress,
-            cutoffTimestampMs: it.endsAt ?? Number.MAX_SAFE_INTEGER,
-          });
-          ensureName(derived.creatorAddress);
-          ensureName(derived.winnerAddress);
-          setItems((prev) =>
-            prev.map((p) =>
-              p.atAddress === it.atAddress ? { ...p, ...derived } : p
-            )
-          );
-        } catch {}
-      });
-    } catch (e: any) {
-      setError(e?.message || String(e));
-      setLoading(false);
-    }
-  }, [enrichForUi, ensureName]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { items, names, loading, error, refresh: load } = useHistoryLotteries();
 
   const visible = items.filter((it) => (showFailed ? true : !it.failed));
 

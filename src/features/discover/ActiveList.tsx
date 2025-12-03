@@ -1,15 +1,10 @@
 // src/features/discover/ActiveList.tsx
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QortalNodeLotteryAdapter } from '../../services/chain/qortalNodeAdapter';
-import { getBoundFetch } from '../../services/http/fetcher';
+import { useCallback, useEffect, useState } from 'react';
 import { formatMinEntryQort, formatEndsLong, formatStatus } from './presenters';
 import { formatQortList, formatQortFull } from '../../lib/format/amount';
 import { createCoreSearch } from '../../services/chain/coreSearch';
-import { createUiEnricher } from './createUiEnricher';
-import { getQortBalance } from '../../services/qortal/balance';
 import { canEnterLottery } from '../../services/lottery/enter';
 import { getUserAccount } from '../../lib/qortal';
-import { runWithConcurrency } from '../../services/async/semaphore';
 import { enterLottery } from '../../services/lottery/enter';
 import { toast } from '../../components/toastBus';
 import {
@@ -21,96 +16,25 @@ import {
   CircularProgress,
 } from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
-
-type Item = {
-  atAddress: string;
-  name?: string;
-  description?: string;
-  tags?: string[];
-  minQort?: number;
-  status?: string;
-  startedAt?: number;
-  endsAt?: number;
-  // derived (optional; may be absent in fast path)
-  creatorAddress?: string;
-  entries?: number;
-  potQort?: number;
-  payoutQort?: number;
-  winnerAddress?: string;
-  userEntered?: boolean;
-};
-
-function useFetchJson() {
-  const fetcherRef = useMemo(
-    () => getBoundFetch(undefined, { dedup: true }),
-    []
-  );
-  return useMemo(() => {
-    return async (path: string, params?: any) => {
-      const url = path;
-      if (params) {
-        const sp = new URLSearchParams();
-        for (const [k, v] of Object.entries(params)) sp.set(k, String(v));
-        return fetcherRef(url + '?' + sp.toString());
-      }
-      return fetcherRef(url);
-    };
-  }, [fetcherRef]);
-}
-
-// Fast-path loader: fetches /at/{addr} and computes endsAt using sleepUntilHeight (no /data call)
-async function fetchAtInfoAndData(
-  fetchJson: any,
-  atAddress: string,
-  currentHeight: number | undefined
-) {
-  // 1) /at/{addr}
-  let info: any = undefined;
-  try {
-    const infoRes: any = await fetchJson(`/at/${atAddress}`);
-    info = await infoRes.json();
-  } catch {}
-  // Compute ends using sleepUntilHeight when available
-  let endsFromData: number | undefined = undefined;
-  const sleepH = info?.sleepUntilHeight ?? info?.sleepUntilBlockHeight;
-  if (
-    typeof sleepH === 'number' &&
-    Number.isFinite(sleepH) &&
-    typeof currentHeight === 'number' &&
-    Number.isFinite(currentHeight) &&
-    sleepH > currentHeight
-  ) {
-    const avgBlockMs = 60_000; // approx 60s per block
-    endsFromData = Date.now() + (sleepH - currentHeight) * avgBlockMs;
-  }
-  return { endsFromData };
-}
+import { useActiveLotteries } from './hooks/useActiveLotteries';
+import { useFetchJson } from './hooks/useFetchJson';
 
 export function ActiveList() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [userAddr, setUserAddr] = useState<string | undefined>(undefined);
   const [enterBusy, setEnterBusy] = useState<Record<string, boolean>>({});
   const [enterErr, setEnterErr] = useState<Record<string, string | undefined>>(
     {}
   );
-  const [loadingItem, setLoadingItem] = useState<Record<string, boolean>>({});
-
   const fetchJson = useFetchJson();
 
-  const enrichForUi = useMemo(
-    () =>
-      createUiEnricher({
-        fetchJson: async (path, params) => {
-          const res = await fetchJson(path, params);
-          const json = await (res as any).json();
-          return json;
-        },
-        getBalance: getQortBalance,
-      }),
-    [fetchJson]
-  );
+  const {
+    items,
+    setItems,
+    loading,
+    error,
+    loadingItem,
+    refresh: load,
+  } = useActiveLotteries({ userAddress: userAddr });
 
   // Resolve the current user once (optional)
   useEffect(() => {
@@ -122,113 +46,8 @@ export function ActiveList() {
     })();
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const adapter = new QortalNodeLotteryAdapter();
-      const list = await adapter.listActiveLotteries();
-      const baseItems: Item[] = list.map((it: any) => ({
-        atAddress: it.atAddress,
-        name: it.name,
-        minQort: it.minQort,
-        status: it.status,
-        startedAt: it.startedAt,
-        endsAt: it.endsAt,
-      }));
-      // Prioritize items that end soonest first
-      baseItems.sort(
-        (a, b) =>
-          (a.endsAt || a.startedAt || 0) - (b.endsAt || b.startedAt || 0)
-      );
-      setItems(baseItems);
-      setLoading(false);
-
-      // Fetch current height once to support sleepUntilHeight → ETA without extra per-AT calls
-      let currentHeight: number | undefined;
-      try {
-        const res = await fetchJson('/blocks/height');
-        const num = await (res as any).json().catch(async () => {
-          const t = await (res as any).text();
-          const n = Number((t || '').trim());
-          return Number.isFinite(n) ? n : undefined;
-        });
-        currentHeight =
-          typeof num === 'number'
-            ? num
-            : (num?.height ?? num?.block ?? undefined);
-      } catch {}
-
-      // Fast-path per AT: /at/{addr} only → compute endsAt from sleepUntilHeight
-      await runWithConcurrency(baseItems, 4, async (it) => {
-        try {
-          setLoadingItem((prev) => ({ ...prev, [it.atAddress]: true }));
-          const { endsFromData } = await fetchAtInfoAndData(
-            fetchJson,
-            it.atAddress,
-            currentHeight
-          );
-          setItems((prev) =>
-            prev.map((p) =>
-              p.atAddress === it.atAddress
-                ? {
-                    ...p,
-                    endsAt:
-                      typeof endsFromData === 'number' &&
-                      Number.isFinite(endsFromData)
-                        ? endsFromData
-                        : p.endsAt,
-                  }
-                : p
-            )
-          );
-          // Enrich to populate entries, pot, winner, and metadata
-          const derived = await enrichForUi({
-            atAddress: it.atAddress,
-            cutoffTimestampMs: Number.MAX_SAFE_INTEGER,
-            userAddress: userAddr,
-          });
-          setItems((prev) =>
-            prev.map((p) =>
-              p.atAddress === it.atAddress
-                ? {
-                    ...p,
-                    ...derived,
-                    minQort:
-                      typeof (derived as any).minQort === 'number' &&
-                      Number.isFinite((derived as any).minQort) &&
-                      (derived as any).minQort > 0
-                        ? (derived as any).minQort
-                        : p.minQort,
-                    endsAt:
-                      typeof endsFromData === 'number' &&
-                      Number.isFinite(endsFromData)
-                        ? endsFromData
-                        : ((derived as any).endsAt ?? p.endsAt),
-                  }
-                : p
-            )
-          );
-        } catch {
-        } finally {
-          setLoadingItem((prev) => ({ ...prev, [it.atAddress]: false }));
-        }
-      });
-    } catch (e: any) {
-      setError(e?.message || String(e));
-      setLoading(false);
-    }
-  }, [fetchJson, enrichForUi, userAddr]);
-
-  const didInitRef = useRef(false);
-  useEffect(() => {
-    if (didInitRef.current) return;
-    didInitRef.current = true;
-    load();
-  }, [load]);
-
   const onEnter = useCallback(
-    async (it: Item) => {
+    async (it: any) => {
       if (!it?.atAddress) return;
       const amt = typeof it.minQort === 'number' ? it.minQort : undefined;
       if (!amt || amt <= 0) {
@@ -297,7 +116,7 @@ export function ActiveList() {
         setEnterBusy((prev) => ({ ...prev, [it.atAddress]: false }));
       }
     },
-    [fetchJson, userAddr]
+    [fetchJson, setItems, userAddr]
   );
 
   return (
