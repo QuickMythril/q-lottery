@@ -7,16 +7,6 @@ Use this as the working checklist. Completed items should be removed when done.
 - Update tests alongside changes; document configuration requirements (code bytes, node URL, Qortal Hub environment) when they change.
 - Monitor React 19 / MUI 7 compatibility and adjust if upstream changes introduce regressions.
 
-## Docs accuracy & alignment (top priority)
-- Consolidate overlapping plans (ROADMAP, ROAD_TO_RELEASE v1/v1.1, IMPLEMENTATION_PLAN*, TECHNICAL_ROADMAP) into one living plan + active TODO.
-- Pick a single changelog (CHANGELOG.md vs CHANGES.md) and retire duplicates.
-- Consolidate handoff/status/summary files (HANDOFF*, PROJECT_STATUS.md, Q-LOTTERY_SUMMARY.md, CLEANUP.md, DECISIONS, PATCH_NOTES_*) into a brief status note.
-- Tests docs: point newcomers to one canonical guide; retire/conflict-resolve TESTS.md/TESTING.md/TESTING_GUIDE.md/TESTS_UPDATED_TO_GA2.md.
-- Consolidate overlapping plans (ROADMAP, ROAD_TO_RELEASE v1/v1.1, IMPLEMENTATION_PLAN*, TECHNICAL_ROADMAP) into one living plan + active TODO.
-- Pick a single changelog (CHANGELOG.md vs CHANGES.md) and retire duplicates.
-- Consolidate handoff/status/summary files (HANDOFF*, PROJECT_STATUS.md, Q-LOTTERY_SUMMARY.md, CLEANUP.md, DECISIONS, PATCH_NOTES_*) into a brief status note.
-- Tests docs: point newcomers to one canonical guide; retire/conflict-resolve TESTS.md/TESTING.md/TESTING_GUIDE.md/TESTS_UPDATED_TO_GA2.md.
-
 ## AT design checks
 - Confirm allowable parameter ranges in the AT code (window mins/maxes, entry min including 0, funding/pot when 0) to ensure UI/docs limits match contract rules.
 
