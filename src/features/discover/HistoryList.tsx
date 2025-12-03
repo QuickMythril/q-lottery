@@ -15,7 +15,16 @@ import { useHistoryLotteries } from './hooks/useHistoryLotteries';
 
 export function HistoryList() {
   const [showFailed, setShowFailed] = useState(false);
-  const { items, names, loading, error, refresh: load } = useHistoryLotteries();
+  const {
+    items,
+    names,
+    loading,
+    loadingMore,
+    hasMore,
+    error,
+    refresh: load,
+    loadMore,
+  } = useHistoryLotteries();
 
   const visible = items.filter((it) => (showFailed ? true : !it.failed));
 
@@ -41,9 +50,10 @@ export function HistoryList() {
           Show Failed
         </label>
         {loading && <span>Loading…</span>}
+        {loadingMore && <span>Loading more…</span>}
       </div>
       {error && <Alert severity="error">{String(error)}</Alert>}
-      {loading && !error && (
+      {loading && items.length === 0 && !error && (
         <>
           {Array.from({ length: 4 }).map((_, i) => (
             <LotteryCard key={i}>
@@ -176,6 +186,21 @@ export function HistoryList() {
           </LotteryCard>
         );
       })}
+      {hasMore && (
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={loadMore}
+            disabled={loadingMore}
+            startIcon={
+              loadingMore ? <CircularProgress size={14} thickness={6} /> : null
+            }
+          >
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

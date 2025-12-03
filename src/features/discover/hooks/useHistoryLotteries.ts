@@ -30,6 +30,8 @@ export function useHistoryLotteries() {
   const [error, setError] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
 
   const nameCacheRef = useMemo(
     () => new TtlCache<string, string | undefined>(10 * 60_000),
@@ -48,6 +50,23 @@ export function useHistoryLotteries() {
     [fetchJson]
   );
 
+  const mergeItems = useCallback(
+    (incoming: HistoryItem[]) => {
+      setItems((prev) => {
+        const map = new Map<string, HistoryItem>();
+        for (const p of prev) map.set(p.atAddress, p);
+        for (const it of incoming) {
+          const existing = map.get(it.atAddress) || {};
+          map.set(it.atAddress, { ...existing, ...it });
+        }
+        return [...map.values()].sort(
+          (a, b) => (b.endsAt ?? 0) - (a.endsAt ?? 0)
+        );
+      });
+    },
+    [setItems]
+  );
+
   const ensureName = useCallback(
     async (addr?: string) => {
       if (!addr) return;
@@ -58,25 +77,9 @@ export function useHistoryLotteries() {
     [names, nameCacheRef]
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const adapter = new QortalNodeLotteryAdapter();
-      const { items } = await adapter.listHistoricalLotteries({ limit: 500 });
-      const base: HistoryItem[] = items.map((it: any) => ({
-        atAddress: it.atAddress,
-        name: it.name,
-        minQort: it.minQort,
-        status: it.status,
-        failed: (it as any).failed === true,
-        startedAt: it.startedAt,
-        endsAt: it.endsAt,
-      }));
-      base.sort((a, b) => (b.endsAt || 0) - (a.endsAt || 0));
-      setItems(base);
-      setLoading(false);
-      await runWithConcurrency(base, 2, async (it) => {
+  const hydrateBatch = useCallback(
+    async (batch: HistoryItem[]) => {
+      await runWithConcurrency(batch, 3, async (it) => {
         try {
           const derived = await enrichForUi({
             atAddress: it.atAddress,
@@ -91,17 +94,69 @@ export function useHistoryLotteries() {
           );
         } catch {}
       });
-    } catch (e: any) {
-      setError(e?.message || String(e));
-      setLoading(false);
-    }
-  }, [enrichForUi, ensureName]);
+    },
+    [enrichForUi, ensureName]
+  );
+
+  const loadPage = useCallback(
+    async (cursor?: string, append = false) => {
+      if (append) setLoadingMore(true);
+      else {
+        setLoading(true);
+        setItems([]);
+        setNextCursor(undefined);
+      }
+      setError(null);
+      try {
+        const adapter = new QortalNodeLotteryAdapter();
+        const { items: rawItems, nextCursor } =
+          await adapter.listHistoricalLotteries({
+            limit: 50,
+            cursor,
+          });
+        const base: HistoryItem[] = rawItems
+          .map((it: any) => ({
+            atAddress: it.atAddress,
+            name: it.name,
+            minQort: it.minQort,
+            status: it.status,
+            failed: (it as any).failed === true,
+            startedAt: it.startedAt,
+            endsAt: it.endsAt,
+          }))
+          .filter((it) => !!it.atAddress);
+        mergeItems(base);
+        setNextCursor(nextCursor);
+        append ? setLoadingMore(false) : setLoading(false);
+        await hydrateBatch(base);
+      } catch (e: any) {
+        setError(e?.message || String(e));
+        append ? setLoadingMore(false) : setLoading(false);
+      }
+    },
+    [mergeItems, hydrateBatch]
+  );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadPage();
+  }, [loadPage]);
 
-  return { items, setItems, names, loading, error, refresh: load };
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    await loadPage(nextCursor, true);
+  }, [nextCursor, loadPage, loadingMore]);
+
+  return {
+    items,
+    setItems,
+    names,
+    loading,
+    loadingMore,
+    hasMore: !!nextCursor,
+    error,
+    refresh: () => loadPage(),
+    loadMore,
+  };
 }
 
 export default useHistoryLotteries;

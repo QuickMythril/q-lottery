@@ -177,7 +177,7 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
     return items;
   }
 
-  async listHistoricalLotteries(opts?: { limit?: number }) {
+  async listHistoricalLotteries(opts?: { limit?: number; cursor?: string }) {
     const uniq = new Map<string, AtSummary>();
     for (const hash of this.codehashes) {
       const list = await this.fetchByFunction(
@@ -187,16 +187,23 @@ export class QortalNodeLotteryAdapter implements ChainLotteryAdapter {
       for (const it of list) uniq.set(it.ATAddress, it);
     }
     if (uniq.size === 0) return { items: [], nextCursor: undefined };
-    const raws = await Promise.all(
-      [...uniq.values()].map((s) => this.hydrate(s))
+    const all = [...uniq.values()];
+    all.sort(
+      (a, b) => (b.creation ?? Number.MIN_SAFE_INTEGER) - (a.creation ?? 0)
     );
+    const offset = opts?.cursor ? Number(opts.cursor) || 0 : 0;
+    const limit = opts?.limit ?? this.defaultLimit;
+    const slice = all.slice(offset, offset + limit);
+    const raws = await Promise.all(slice.map((s) => this.hydrate(s)));
     const items = (raws.filter(Boolean) as any[]).map((r: any) => ({
       ...normalize(r),
       failed: r.failed,
     }));
+    const nextCursor =
+      offset + limit < all.length ? String(offset + limit) : undefined;
     return {
       items: items.filter((it: any) => it.status === 'ended' || it.failed),
-      nextCursor: undefined,
+      nextCursor,
     };
   }
 

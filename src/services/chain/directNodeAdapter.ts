@@ -87,7 +87,14 @@ export class DirectNodeLotteryAdapter implements ChainLotteryAdapter {
     const s = qp.toString();
     if (s) url += (url.includes('?') ? '&' : '?') + s;
     const arr = await getJson<any[]>(this.fetcher, url);
-    return { items: (arr ?? []).map(normalize), nextCursor: undefined };
+    const items = (arr ?? []).map(normalize);
+    const cursorVal =
+      typeof opts?.cursor === 'string' ? Number(opts.cursor) || 0 : 0;
+    const nextCursor =
+      opts?.limit && items.length === opts.limit
+        ? String(cursorVal + opts.limit)
+        : undefined;
+    return { items, nextCursor };
   }
 
   async getLotteryDetails(atAddress: string) {

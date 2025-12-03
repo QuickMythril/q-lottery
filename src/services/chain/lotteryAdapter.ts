@@ -66,8 +66,11 @@ export class InMemoryLotteryAdapter implements ChainLotteryAdapter {
     cursor?: string;
   }): Promise<{ items: LotteryListItem[]; nextCursor?: string }> {
     const limit = opts?.limit ?? this.history.length;
-    const items = this.history.slice(0, limit).map(normalize);
-    return { items, nextCursor: undefined };
+    const offset = opts?.cursor ? Number(opts.cursor) || 0 : 0;
+    const items = this.history.slice(offset, offset + limit).map(normalize);
+    const nextCursor =
+      offset + limit < this.history.length ? String(offset + limit) : undefined;
+    return { items, nextCursor };
   }
   async getLotteryDetails(atAddress: string): Promise<LotteryDetails | null> {
     const raw = [...this.active, ...this.history].find(

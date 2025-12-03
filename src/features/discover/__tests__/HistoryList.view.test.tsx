@@ -26,8 +26,11 @@ vi.mock('../hooks/useHistoryLotteries', () => ({
       QWINNER: 'WinnerName',
     },
     loading: false,
+    loadingMore: false,
+    hasMore: true,
     error: null,
     refresh: vi.fn(),
+    loadMore: vi.fn(),
   }),
 }));
 
@@ -37,5 +40,6 @@ describe('HistoryList', () => {
     expect(await screen.findByText(/Historical:\s*1/i)).toBeInTheDocument();
     expect(screen.getByText('Historic Lottery')).toBeInTheDocument();
     expect(screen.getByText(/Winner:/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /load more/i })).toBeInTheDocument();
   });
 });

@@ -8,7 +8,6 @@ Use this as the working checklist. Completed items should be removed when done.
 - Monitor React 19 / MUI 7 compatibility and adjust if upstream changes introduce regressions.
 
 ## Refactors / cleanup (major changes)
-- Add History pagination/infinite scroll (UI + adapter cursor/limit) to avoid large bursts.
 
 ## Bug fixes / correctness (highest priority)
 - Enforce Create/Deploy validation bounds with inline errors.
