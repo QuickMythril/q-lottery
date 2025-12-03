@@ -14,6 +14,14 @@ export default defineConfig({
     coverage: {
       enabled: true,
       provider: 'v8',
+      exclude: [
+        'scripts/**',
+        'src/main.tsx',
+        'src/App.tsx',
+        'src/AppWrapper.tsx',
+        'src/routes/**',
+        'src/styles/**',
+      ],
     },
   },
 });
