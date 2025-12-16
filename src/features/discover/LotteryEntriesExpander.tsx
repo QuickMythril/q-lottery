@@ -96,7 +96,7 @@ export function LotteryEntriesExpander(props: {
     } catch (e: any) {
       setState({ status: 'error', error: e?.message || String(e) });
     }
-  }, [atAddress, core, endsAt, ensureMany, startedAt, state.status]);
+  }, [atAddress, core, endsAt, ensureMany, minQort, startedAt, state.status]);
 
   const toggle = useCallback(() => {
     setExpanded((prev) => {
