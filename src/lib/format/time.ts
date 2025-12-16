@@ -16,17 +16,37 @@ export function formatAbsolute(tsMs: number): string {
 export function formatRelative(tsMs: number): string {
   if (!Number.isFinite(new Date(tsMs).getTime())) return '—';
   const now = Date.now();
-  const delta = Math.round((tsMs - now) / 1000); // seconds
-  const past = delta < 0;
-  const abs = Math.abs(delta);
-  const mins = Math.floor(abs / 60) % 60;
-  const hrs = Math.floor(abs / 3600) % 24;
-  const days = Math.floor(abs / 86400);
+  const deltaSec = Math.round((tsMs - now) / 1000);
+  const past = deltaSec < 0;
+  let remaining = Math.abs(deltaSec);
+
+  const SEC = 1;
+  const MIN = 60 * SEC;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+  const MONTH = 30 * DAY;
+  const YEAR = 365 * DAY;
+
+  const years = Math.floor(remaining / YEAR);
+  remaining -= years * YEAR;
+  const months = Math.floor(remaining / MONTH);
+  remaining -= months * MONTH;
+  const days = Math.floor(remaining / DAY);
+  remaining -= days * DAY;
+  const hours = Math.floor(remaining / HOUR);
+  remaining -= hours * HOUR;
+  const minutes = Math.floor(remaining / MIN);
+  remaining -= minutes * MIN;
+  const seconds = Math.floor(remaining / SEC);
+
   const parts: string[] = [];
+  if (years) parts.push(`${years}y`);
+  if (months) parts.push(`${months}m`);
   if (days) parts.push(`${days}d`);
-  if (hrs) parts.push(`${hrs}h`);
-  if (!days && mins) parts.push(`${mins}m`);
-  const body = parts.length ? parts.join(' ') : '0m';
+  if (hours) parts.push(`${hours}h`);
+  if (minutes) parts.push(`${minutes}m`);
+  if (parts.length === 0 && seconds) parts.push(`${seconds}s`);
+  const body = (parts.length ? parts : ['0m']).slice(0, 2).join(' ');
   return past ? `${body} ago` : `in ${body}`;
 }
 

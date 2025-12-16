@@ -16,8 +16,11 @@ export class TtlCache<K, V> {
     this.map.set(key as any, { v: val, exp: Date.now() + this.ttlMs });
   }
   async getOrFetch(key: K, fetcher: () => Promise<V>): Promise<V> {
-    const hit = this.get(key);
-    if (hit !== undefined) return hit;
+    const existing = this.map.get(key as any);
+    if (existing) {
+      if (existing.exp >= Date.now()) return existing.v;
+      this.map.delete(key as any);
+    }
     const v = await fetcher();
     this.set(key, v);
     return v;

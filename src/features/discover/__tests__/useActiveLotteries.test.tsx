@@ -5,11 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useActiveLotteries } from '../hooks/useActiveLotteries';
 
-vi.mock('../hooks/useFetchJson', () => ({
-  useFetchJson: () => async (_path: string) => ({
+vi.mock('../hooks/useFetchJson', () => {
+  const fetchJson = async (_path: string) => ({
     json: async () => ({}),
-  }),
-}));
+  });
+  return { useFetchJson: () => fetchJson };
+});
 
 vi.mock('../../../services/chain/qortalNodeAdapter', () => ({
   QortalNodeLotteryAdapter: vi.fn().mockImplementation(() => ({

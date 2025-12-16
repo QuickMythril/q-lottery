@@ -12,6 +12,8 @@ import {
   Stack,
 } from '@mui/material';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
+import AccountIdentity from '../../components/AccountIdentity';
+import LotteryEntriesExpander from './LotteryEntriesExpander';
 import { useHistoryLotteries } from './hooks/useHistoryLotteries';
 
 export function HistoryList() {
@@ -19,6 +21,7 @@ export function HistoryList() {
   const {
     items,
     names,
+    ensureMany,
     loading,
     loadingMore,
     hasMore,
@@ -79,14 +82,8 @@ export function HistoryList() {
       )}
       {visible.map((it) => {
         const status = formatStatus(it.status, it.failed);
-        const creator =
-          it.creatorAddress && names[it.creatorAddress]
-            ? names[it.creatorAddress]
-            : it.creatorAddress || '—';
-        const winner =
-          it.winnerAddress && names[it.winnerAddress]
-            ? names[it.winnerAddress]
-            : it.winnerAddress || '—';
+        const creatorName = it.creatorAddress ? names[it.creatorAddress] : undefined;
+        const winnerName = it.winnerAddress ? names[it.winnerAddress] : undefined;
         const missing: string[] = [];
         if (!it.creatorAddress) missing.push('creator');
         if (typeof it.entries !== 'number') missing.push('entries');
@@ -138,15 +135,13 @@ export function HistoryList() {
                 <span>{it.atAddress}</span>
               </Tooltip>
             </div>
+            <div>Created: {formatEndsLong(it.startedAt)}</div>
             <div>
               Creator:{' '}
-              {it.creatorAddress ? (
-                <Tooltip title={it.creatorAddress}>
-                  <span>{creator}</span>
-                </Tooltip>
-              ) : (
-                creator
-              )}
+              <AccountIdentity
+                address={it.creatorAddress}
+                name={creatorName}
+              />
             </div>
             <div>
               Minimum Entry:{' '}
@@ -156,17 +151,18 @@ export function HistoryList() {
               QORT
             </div>
             <div>
-              Entries: {typeof it.entries === 'number' ? it.entries : '—'}
+              <LotteryEntriesExpander
+                atAddress={it.atAddress}
+                entryCount={it.entries}
+                startedAt={it.startedAt}
+                endsAt={it.endsAt}
+                names={names}
+                ensureMany={ensureMany}
+              />
             </div>
             <div>
               Winner:{' '}
-              {it.winnerAddress ? (
-                <Tooltip title={it.winnerAddress}>
-                  <span>{winner}</span>
-                </Tooltip>
-              ) : (
-                winner
-              )}
+              <AccountIdentity address={it.winnerAddress} name={winnerName} />
             </div>
             <div title={formatQortFull(it.payoutQort)}>
               Payout: {formatQortList(it.payoutQort)} QORT

@@ -5,11 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useHistoryLotteries } from '../hooks/useHistoryLotteries';
 
-vi.mock('../hooks/useFetchJson', () => ({
-  useFetchJson: () => async (_path: string) => ({
+vi.mock('../hooks/useFetchJson', () => {
+  const fetchJson = async (_path: string) => ({
     json: async () => ({}),
-  }),
-}));
+  });
+  return { useFetchJson: () => fetchJson };
+});
 
 const historyPages = [
   [
@@ -41,12 +42,12 @@ const runWithConcurrencyMock = vi.fn(
 
 vi.mock('../../../services/chain/qortalNodeAdapter', () => ({
   QortalNodeLotteryAdapter: vi.fn().mockImplementation(() => {
-    let call = 0;
     return {
-      listHistoricalLotteries: vi.fn().mockImplementation(() => {
+      listHistoricalLotteries: vi.fn().mockImplementation((opts?: any) => {
+        const call = opts?.cursor ? Number(opts.cursor) || 0 : 0;
         const items = historyPages[call] || [];
-        const nextCursor = call < historyPages.length - 1 ? String(call + 1) : undefined;
-        call += 1;
+        const nextCursor =
+          call < historyPages.length - 1 ? String(call + 1) : undefined;
         return Promise.resolve({ items, nextCursor });
       }),
     };

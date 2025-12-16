@@ -12,7 +12,7 @@ export default defineConfig({
       'src/**/__tests__/**/*.{test,spec}.tsx',
     ],
     coverage: {
-      enabled: true,
+      enabled: false,
       provider: 'v8',
       exclude: [
         'scripts/**',

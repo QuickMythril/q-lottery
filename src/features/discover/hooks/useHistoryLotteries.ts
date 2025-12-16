@@ -3,9 +3,8 @@ import { QortalNodeLotteryAdapter } from '../../../services/chain/qortalNodeAdap
 import { createUiEnricher } from '../createUiEnricher';
 import { getQortBalance } from '../../../services/qortal/balance';
 import { useFetchJson } from './useFetchJson';
-import { TtlCache } from '../../../services/cache/ttlCache';
 import { runWithConcurrency } from '../../../services/async/semaphore';
-import { getPrimaryName } from '../../../services/qortal/names';
+import { useAddressNames } from './useAddressNames';
 
 export type HistoryItem = {
   atAddress: string;
@@ -28,15 +27,11 @@ export function useHistoryLotteries() {
   const fetchJson = useFetchJson();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
 
-  const nameCacheRef = useMemo(
-    () => new TtlCache<string, string | undefined>(10 * 60_000),
-    []
-  );
+  const { names, ensureName, ensureMany } = useAddressNames();
   const enrichForUi = useMemo(
     () =>
       createUiEnricher({
@@ -87,16 +82,6 @@ export function useHistoryLotteries() {
     [setItems]
   );
 
-  const ensureName = useCallback(
-    async (addr?: string) => {
-      if (!addr) return;
-      if (names[addr]) return;
-      const n = await nameCacheRef.getOrFetch(addr, () => getPrimaryName(addr));
-      if (n) setNames((prev) => ({ ...prev, [addr]: n }));
-    },
-    [names, nameCacheRef]
-  );
-
   const hydrateBatch = useCallback(
     async (batch: HistoryItem[]) => {
       await runWithConcurrency(batch, 3, async (it) => {
@@ -106,8 +91,8 @@ export function useHistoryLotteries() {
             cutoffTimestampMs: it.endsAt ?? Number.MAX_SAFE_INTEGER,
             allowFetchData: true,
           });
-          ensureName(derived.creatorAddress);
-          ensureName(derived.winnerAddress);
+          void ensureName(derived.creatorAddress);
+          void ensureName(derived.winnerAddress);
           setItems((prev) =>
             prev.map((p) =>
               p.atAddress === it.atAddress ? { ...p, ...derived } : p
@@ -171,6 +156,8 @@ export function useHistoryLotteries() {
     items,
     setItems,
     names,
+    ensureName,
+    ensureMany,
     loading,
     loadingMore,
     hasMore: !!nextCursor,

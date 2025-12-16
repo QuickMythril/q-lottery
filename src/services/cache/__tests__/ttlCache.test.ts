@@ -39,4 +39,18 @@ describe('TtlCache', () => {
     expect(v3).toBe(7);
     expect(calls).toBe(2);
   });
+
+  it('getOrFetch caches undefined results within TTL', async () => {
+    const cache = new TtlCache<string, string | undefined>(1000);
+    let calls = 0;
+    const fetcher = async () => {
+      calls++;
+      return undefined;
+    };
+    const v1 = await cache.getOrFetch('k', fetcher);
+    const v2 = await cache.getOrFetch('k', fetcher);
+    expect(v1).toBeUndefined();
+    expect(v2).toBeUndefined();
+    expect(calls).toBe(1);
+  });
 });

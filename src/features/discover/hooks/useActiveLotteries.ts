@@ -4,6 +4,7 @@ import { runWithConcurrency } from '../../../services/async/semaphore';
 import { createUiEnricher } from '../createUiEnricher';
 import { getQortBalance } from '../../../services/qortal/balance';
 import { useFetchJson } from './useFetchJson';
+import { useAddressNames } from './useAddressNames';
 
 export type ActiveItem = {
   atAddress: string;
@@ -33,6 +34,7 @@ export function useActiveLotteries(args?: UseActiveArgs) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingItem, setLoadingItem] = useState<Record<string, boolean>>({});
+  const { names, ensureName, ensureMany } = useAddressNames();
 
   const enrichForUi = useMemo(
     () =>
@@ -97,6 +99,8 @@ export function useActiveLotteries(args?: UseActiveArgs) {
             userAddress,
             allowFetchData: true,
           });
+          void ensureName((derived as any).creatorAddress);
+          void ensureName((derived as any).winnerAddress);
           setItems((prev) =>
             prev.map((p) =>
               p.atAddress === it.atAddress
@@ -129,7 +133,17 @@ export function useActiveLotteries(args?: UseActiveArgs) {
     load();
   }, [load]);
 
-  return { items, setItems, loading, error, loadingItem, refresh: load };
+  return {
+    items,
+    setItems,
+    names,
+    ensureName,
+    ensureMany,
+    loading,
+    error,
+    loadingItem,
+    refresh: load,
+  };
 }
 
 export default useActiveLotteries;

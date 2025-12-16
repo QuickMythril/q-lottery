@@ -3,6 +3,7 @@
 - Runner: **Vitest** (coverage: v8).
 - Commands:
   - `npm test` — run test suite.
+  - `npm run test:coverage` — run with coverage.
   - `npm run test:watch` — watch mode.
   - `npm run typecheck` — TS type check.
   - `npm run lint` — ESLint.

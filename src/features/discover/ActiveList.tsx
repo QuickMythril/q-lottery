@@ -19,8 +19,10 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import LotteryCard, { LotteryCardHeader } from '../../components/LotteryCard';
+import AccountIdentity from '../../components/AccountIdentity';
 import { useActiveLotteries } from './hooks/useActiveLotteries';
 import { useFetchJson } from './hooks/useFetchJson';
+import LotteryEntriesExpander from './LotteryEntriesExpander';
 
 export function ActiveList() {
   const muiTheme = useTheme();
@@ -36,6 +38,8 @@ export function ActiveList() {
   const {
     items,
     setItems,
+    names,
+    ensureMany,
     loading,
     error,
     loadingItem,
@@ -83,7 +87,7 @@ export function ActiveList() {
           atAddress: it.atAddress,
           minQort: amt,
           cutoffTimestampMs: cutoff,
-          listIncomingPayments: core.listIncomingPayments,
+          listIncomingPayments: (addr) => core.listIncomingPayments(addr, { limit: 0 }),
         });
         if (!check.ok) {
           setEnterErr((prev) => ({
@@ -183,6 +187,8 @@ export function ActiveList() {
         const minUnknown = !(typeof it.minQort === 'number' && it.minQort > 0);
         const canEnter =
           !busy && !it.userEntered && !windowClosed && !minUnknown && !unauth;
+        const creatorName = it.creatorAddress ? names[it.creatorAddress] : undefined;
+        const winnerName = it.winnerAddress ? names[it.winnerAddress] : undefined;
         const missing: string[] = [];
         if (typeof it.entries !== 'number') missing.push('entries');
         if (typeof it.potQort !== 'number') missing.push('pot');
@@ -269,6 +275,10 @@ export function ActiveList() {
                 <span>{it.atAddress}</span>
               </Tooltip>
             </div>
+            <div>Created: {formatEndsLong(it.startedAt)}</div>
+            <div>
+              Creator: <AccountIdentity address={it.creatorAddress} name={creatorName} />
+            </div>
             <div>
               Minimum Entry{' '}
               {typeof it.minQort === 'number' && it.minQort > 0
@@ -282,7 +292,17 @@ export function ActiveList() {
               </div>
             )}
             <div>
-              Entries {typeof it.entries === 'number' ? it.entries : '—'}
+              <LotteryEntriesExpander
+                atAddress={it.atAddress}
+                entryCount={it.entries}
+                startedAt={it.startedAt}
+                endsAt={it.endsAt}
+                names={names}
+                ensureMany={ensureMany}
+              />
+            </div>
+            <div>
+              Winner: <AccountIdentity address={it.winnerAddress} name={winnerName} />
             </div>
             <div title={formatQortFull(it.potQort)}>
               Pot {formatQortList(it.potQort)} QORT

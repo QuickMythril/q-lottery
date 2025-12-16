@@ -75,16 +75,20 @@ function mapPaymentTx(t: any): PaymentTx {
 export function createCoreSearch(fetchJson: FetchJson) {
   const paymentTxCache = new Map<string, Promise<any[]>>();
 
-  const listPaymentTxsForAddress = async (atAddress: string): Promise<any[]> => {
+  const listPaymentTxsForAddress = async (
+    atAddress: string,
+    limit: number
+  ): Promise<any[]> => {
     const addr = String(atAddress || '');
     const addrUpper = addr.toUpperCase();
-    const cached = paymentTxCache.get(addrUpper);
+    const cacheKey = `${addrUpper}:${limit}`;
+    const cached = paymentTxCache.get(cacheKey);
     if (cached) return cached;
 
     const p = (async () => {
       const common = {
         txType: 'PAYMENT',
-        limit: 1000,
+        limit,
         reverse: true,
         confirmationStatus: 'CONFIRMED',
       };
@@ -153,7 +157,7 @@ export function createCoreSearch(fetchJson: FetchJson) {
       return dedupeBySignature(results);
     })();
 
-    paymentTxCache.set(addrUpper, p);
+    paymentTxCache.set(cacheKey, p);
     return p;
   };
 
@@ -163,9 +167,13 @@ export function createCoreSearch(fetchJson: FetchJson) {
       return fetchJson(`/at/${atAddress}`);
     },
     /** Payments sent to the AT. */
-    async listIncomingPayments(atAddress: string): Promise<PaymentTx[]> {
+    async listIncomingPayments(
+      atAddress: string,
+      opts?: { limit?: number }
+    ): Promise<PaymentTx[]> {
+      const limit = typeof opts?.limit === 'number' ? opts.limit : 1000;
       const addrUpper = String(atAddress || '').toUpperCase();
-      const raw = await listPaymentTxsForAddress(atAddress);
+      const raw = await listPaymentTxsForAddress(atAddress, limit);
       return raw
         .map(mapPaymentTx)
         .filter(
@@ -173,9 +181,13 @@ export function createCoreSearch(fetchJson: FetchJson) {
         );
     },
     /** Payments sent from the AT (payouts). */
-    async listOutgoingPayments(atAddress: string): Promise<PaymentTx[]> {
+    async listOutgoingPayments(
+      atAddress: string,
+      opts?: { limit?: number }
+    ): Promise<PaymentTx[]> {
+      const limit = typeof opts?.limit === 'number' ? opts.limit : 1000;
       const addrUpper = String(atAddress || '').toUpperCase();
-      const raw = await listPaymentTxsForAddress(atAddress);
+      const raw = await listPaymentTxsForAddress(atAddress, limit);
       return raw
         .map(mapPaymentTx)
         .filter((t) => t.sender && t.sender.toUpperCase() === addrUpper);

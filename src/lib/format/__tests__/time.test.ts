@@ -20,8 +20,21 @@ describe('format/time', () => {
   it('formatRelative shows in/ago with coarse units', () => {
     const later = fixedNow + 90 * 60 * 1000; // +1h30m
     const earlier = fixedNow - 2 * 60 * 60 * 1000; // -2h
-    expect(formatRelative(later)).toContain('in');
-    expect(formatRelative(earlier)).toContain('ago');
+    expect(formatRelative(later)).toBe('in 1h 30m');
+    expect(formatRelative(earlier)).toBe('2h ago');
+  });
+
+  it('formatRelative uses y/m and shows two largest units', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const HOUR = 60 * 60 * 1000;
+    const MIN = 60 * 1000;
+    const MONTH = 30 * DAY;
+    const YEAR = 365 * DAY;
+
+    expect(formatRelative(fixedNow - (YEAR + 5 * MONTH))).toBe('1y 5m ago');
+    expect(formatRelative(fixedNow - (3 * MONTH + 23 * DAY))).toBe('3m 23d ago');
+    expect(formatRelative(fixedNow - (13 * DAY + 4 * HOUR))).toBe('13d 4h ago');
+    expect(formatRelative(fixedNow - (20 * HOUR + 28 * MIN))).toBe('20h 28m ago');
   });
 
   it('tzHint returns IANA zone or UTC offset', () => {
