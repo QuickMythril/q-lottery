@@ -38,37 +38,32 @@ export function useActiveLotteries(args?: UseActiveArgs) {
     () =>
       createUiEnricher({
         fetchJson: async (path, params) => {
-          const res = await fetchJson(path, params);
-          const json = await (res as any).json();
-          return json;
+          const res: any = await fetchJson(path, params);
+          const ct =
+            typeof res?.headers?.get === 'function'
+              ? String(res.headers.get('content-type') || '')
+              : '';
+          const looksBinary =
+            ct.includes('application/octet-stream') ||
+            ct.includes('application/binary') ||
+            path.endsWith('/data');
+          if (looksBinary && typeof res?.arrayBuffer === 'function') {
+            const buf = await res.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            const hex = Array.from(bytes)
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+            return { dataBytesHex: hex };
+          }
+          try {
+            return await res.json();
+          } catch {
+            const text = await res.text();
+            return JSON.parse(text);
+          }
         },
         getBalance: getQortBalance,
       }),
-    [fetchJson]
-  );
-
-  // Fast-path loader: fetches /at/{addr} and computes endsAt using sleepUntilHeight (no /data call)
-  const fetchAtInfoAndData = useCallback(
-    async (atAddress: string, currentHeight: number | undefined) => {
-      let info: any = undefined;
-      try {
-        const infoRes: any = await fetchJson(`/at/${atAddress}`);
-        info = await infoRes.json();
-      } catch {}
-      let endsFromData: number | undefined = undefined;
-      const sleepH = info?.sleepUntilHeight ?? info?.sleepUntilBlockHeight;
-      if (
-        typeof sleepH === 'number' &&
-        Number.isFinite(sleepH) &&
-        typeof currentHeight === 'number' &&
-        Number.isFinite(currentHeight) &&
-        sleepH > currentHeight
-      ) {
-        const avgBlockMs = 60_000; // approx 60s per block
-        endsFromData = Date.now() + (sleepH - currentHeight) * avgBlockMs;
-      }
-      return { endsFromData };
-    },
     [fetchJson]
   );
 
@@ -93,46 +88,14 @@ export function useActiveLotteries(args?: UseActiveArgs) {
       setItems(baseItems);
       setLoading(false);
 
-      // Fetch current height once to support sleepUntilHeight → ETA without extra per-AT calls
-      let currentHeight: number | undefined;
-      try {
-        const res = await fetchJson('/blocks/height');
-        const num = await (res as any).json().catch(async () => {
-          const t = await (res as any).text();
-          const n = Number((t || '').trim());
-          return Number.isFinite(n) ? n : undefined;
-        });
-        currentHeight =
-          typeof num === 'number'
-            ? num
-            : (num?.height ?? num?.block ?? undefined);
-      } catch {}
-
       await runWithConcurrency(baseItems, 4, async (it) => {
         try {
           setLoadingItem((prev) => ({ ...prev, [it.atAddress]: true }));
-          const { endsFromData } = await fetchAtInfoAndData(
-            it.atAddress,
-            currentHeight
-          );
-          setItems((prev) =>
-            prev.map((p) =>
-              p.atAddress === it.atAddress
-                ? {
-                    ...p,
-                    endsAt:
-                      typeof endsFromData === 'number' &&
-                      Number.isFinite(endsFromData)
-                        ? endsFromData
-                        : p.endsAt,
-                  }
-                : p
-            )
-          );
           const derived = await enrichForUi({
             atAddress: it.atAddress,
             cutoffTimestampMs: Number.MAX_SAFE_INTEGER,
             userAddress,
+            allowFetchData: true,
           });
           setItems((prev) =>
             prev.map((p) =>
@@ -146,11 +109,7 @@ export function useActiveLotteries(args?: UseActiveArgs) {
                       (derived as any).minQort > 0
                         ? (derived as any).minQort
                         : p.minQort,
-                    endsAt:
-                      typeof endsFromData === 'number' &&
-                      Number.isFinite(endsFromData)
-                        ? endsFromData
-                        : ((derived as any).endsAt ?? p.endsAt),
+                    endsAt: (derived as any).endsAt ?? p.endsAt,
                   }
                 : p
             )
@@ -164,7 +123,7 @@ export function useActiveLotteries(args?: UseActiveArgs) {
       setError(e?.message || String(e));
       setLoading(false);
     }
-  }, [enrichForUi, fetchAtInfoAndData, fetchJson, userAddress]);
+  }, [enrichForUi, userAddress]);
 
   useEffect(() => {
     load();

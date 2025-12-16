@@ -42,23 +42,14 @@ describe('createLotteryEnricher', () => {
     db[
       '/transactions/search' +
         JSON.stringify({
-          txType: 'PAYMENT',
-          recipient: at,
-          limit: 1000,
-          reverse: true,
+          address: at,
           confirmationStatus: 'CONFIRMED',
+          limit: 0,
         })
-    ] = [{ sender: user, recipient: at, amount: 2.5, timestamp: 1000 }];
-    db[
-      '/transactions/search' +
-        JSON.stringify({
-          txType: 'PAYMENT',
-          sender: at,
-          limit: 1000,
-          reverse: true,
-          confirmationStatus: 'CONFIRMED',
-        })
-    ] = [{ sender: at, recipient: 'QWIN', amount: 7.5, timestamp: 5000 }];
+    ] = [
+      { type: 'PAYMENT', sender: user, recipient: at, amount: 2.5, timestamp: 1000 },
+      { type: 'PAYMENT', sender: at, recipient: 'QWIN', amount: 7.5, timestamp: 5000 },
+    ];
 
     const enrich = createLotteryEnricher({
       fetchJson: fakeFetch(db) as any,
@@ -84,26 +75,6 @@ describe('createLotteryEnricher', () => {
     const db: any = {};
     db['/at/' + at] = { creation: 1000 }; // missing data bytes
     db['/at/' + at + '/data'] = { dataBytesHex: data.dataBytesHex };
-    db[
-      '/transactions/search' +
-        JSON.stringify({
-          txType: 'PAYMENT',
-          recipient: at,
-          limit: 1000,
-          reverse: true,
-          confirmationStatus: 'CONFIRMED',
-        })
-    ] = { transactions: [{ sender: 'QA', recipient: at, amount: 1.5, timestamp: 1100 }] };
-    db[
-      '/transactions/search' +
-        JSON.stringify({
-          txType: 'PAYMENT',
-          sender: at,
-          limit: 1000,
-          reverse: true,
-          confirmationStatus: 'CONFIRMED',
-        })
-    ] = { transactions: [] };
     db[
       '/transactions/search' +
         JSON.stringify({
@@ -148,33 +119,10 @@ describe('createLotteryEnricher', () => {
           description: 'Send exactly 2.5 QORT',
           name: 'Q Lottery',
         },
+        { type: 'PAYMENT', sender: 'QA', recipient: at, amount: 2.5, timestamp: 1000 },
+        { type: 'PAYMENT', sender: 'QB', recipient: at, amount: 1.0, timestamp: 900 },
       ],
     };
-    db[
-      '/transactions/search' +
-        JSON.stringify({
-          txType: 'PAYMENT',
-          recipient: at,
-          limit: 1000,
-          reverse: true,
-          confirmationStatus: 'CONFIRMED',
-        })
-    ] = {
-      transactions: [
-        { sender: 'QA', recipient: at, amount: 2.5, timestamp: 1000 },
-        { sender: 'QB', recipient: at, amount: 1.0, timestamp: 900 },
-      ],
-    };
-    db[
-      '/transactions/search' +
-        JSON.stringify({
-          txType: 'PAYMENT',
-          sender: at,
-          limit: 1000,
-          reverse: true,
-          confirmationStatus: 'CONFIRMED',
-        })
-    ] = { transactions: [] };
 
     const enrich = createLotteryEnricher({
       fetchJson: fakeFetch(db) as any,

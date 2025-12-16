@@ -41,9 +41,29 @@ export function useHistoryLotteries() {
     () =>
       createUiEnricher({
         fetchJson: async (path, params) => {
-          const res = await fetchJson(path, params);
-          const json = await (res as any).json();
-          return json;
+          const res: any = await fetchJson(path, params);
+          const ct =
+            typeof res?.headers?.get === 'function'
+              ? String(res.headers.get('content-type') || '')
+              : '';
+          const looksBinary =
+            ct.includes('application/octet-stream') ||
+            ct.includes('application/binary') ||
+            path.endsWith('/data');
+          if (looksBinary && typeof res?.arrayBuffer === 'function') {
+            const buf = await res.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            const hex = Array.from(bytes)
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+            return { dataBytesHex: hex };
+          }
+          try {
+            return await res.json();
+          } catch {
+            const text = await res.text();
+            return JSON.parse(text);
+          }
         },
         getBalance: getQortBalance,
       }),
@@ -84,6 +104,7 @@ export function useHistoryLotteries() {
           const derived = await enrichForUi({
             atAddress: it.atAddress,
             cutoffTimestampMs: it.endsAt ?? Number.MAX_SAFE_INTEGER,
+            allowFetchData: true,
           });
           ensureName(derived.creatorAddress);
           ensureName(derived.winnerAddress);

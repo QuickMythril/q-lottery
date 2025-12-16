@@ -27,3 +27,6 @@ dist-ssr
 *.zip
 coverage/
 .venv/
+
+# Local investigation logs
+docs/temp-log-*.txt

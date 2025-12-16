@@ -14,10 +14,10 @@ describe('createCoreSearch', () => {
       '/transactions/search' +
         JSON.stringify({
           txType: 'PAYMENT',
-          recipient: 'QAT',
           limit: 1000,
           reverse: true,
           confirmationStatus: 'CONFIRMED',
+          address: 'QAT',
         })
     ] = [
       { sender: 'QA', recipient: 'QAT', amount: 2.5, timestamp: 1000 },
@@ -35,16 +35,58 @@ describe('createCoreSearch', () => {
       '/transactions/search' +
         JSON.stringify({
           txType: 'PAYMENT',
-          sender: 'QAT',
           limit: 1000,
           reverse: true,
           confirmationStatus: 'CONFIRMED',
+          address: 'QAT',
         })
     ] = [{ sender: 'QAT', recipient: 'QW', amount: 5.0, timestamp: 3000 }];
     const search = createCoreSearch(fakeFetch(db) as any);
     const res = await search.listOutgoingPayments('QAT');
     expect(res[0].recipient).toBe('QW');
     expect(res[0].amount).toBe(5.0);
+  });
+
+  it('falls back when address filter is ignored', async () => {
+    const db: any = {};
+    // Address query returns payments not involving QAT, simulating a node that ignores `address`
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+          address: 'QAT',
+        })
+    ] = [{ sender: 'QA', recipient: 'QB', amount: 1, timestamp: 1 }];
+    // Recipient query works
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+          recipient: 'QAT',
+        })
+    ] = [{ sender: 'QA', recipient: 'QAT', amount: 2, timestamp: 2 }];
+    // Sender query returns empty (no outgoing)
+    db[
+      '/transactions/search' +
+        JSON.stringify({
+          txType: 'PAYMENT',
+          limit: 1000,
+          reverse: true,
+          confirmationStatus: 'CONFIRMED',
+          sender: 'QAT',
+        })
+    ] = [];
+
+    const search = createCoreSearch(fakeFetch(db) as any);
+    const incoming = await search.listIncomingPayments('QAT');
+    expect(incoming.length).toBe(1);
+    expect(incoming[0].recipient).toBe('QAT');
   });
 
   it('reads creator from /at/{addr}', async () => {

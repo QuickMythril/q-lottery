@@ -4,7 +4,159 @@ export interface FetchJson {
   (path: string, params?: Record<string, any>): Promise<any>;
 }
 
+function toArray(res: any): any[] {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.transactions)) return res.transactions;
+  return [];
+}
+
+function upper(v: any): string {
+  return typeof v === 'string' ? v.toUpperCase() : '';
+}
+
+function pickString(obj: any, keys: string[]): string | undefined {
+  for (const k of keys) {
+    const v = obj?.[k];
+    if (typeof v === 'string' && v) return v;
+  }
+  return undefined;
+}
+
+function normalizeMs(ts: any): number {
+  const n = typeof ts === 'string' ? Number(ts) : ts;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return 0;
+  // seconds → ms heuristic
+  if (n > 1e9 && n < 1e12) return n * 1000;
+  return n;
+}
+
+const SENDER_KEYS = ['sender', 'senderAddress', 'creatorAddress', 'creator', 'address'];
+const RECIPIENT_KEYS = ['recipient', 'recipientAddress', 'toAddress', 'to'];
+
+function involvesAddress(t: any, addrUpper: string): boolean {
+  const s = upper(pickString(t, SENDER_KEYS));
+  const r = upper(pickString(t, RECIPIENT_KEYS));
+  return s === addrUpper || r === addrUpper;
+}
+
+function txSignature(t: any): string | undefined {
+  const sig = t?.signature ?? t?.txSignature ?? t?.hash;
+  return typeof sig === 'string' && sig ? sig : undefined;
+}
+
+function dedupeBySignature(items: any[]): any[] {
+  const out: any[] = [];
+  const seen = new Set<string>();
+  for (const t of items) {
+    const sig = txSignature(t);
+    const key =
+      sig ??
+      `${t?.timestamp ?? t?.time ?? ''}:${t?.creatorAddress ?? t?.sender ?? ''}:${t?.recipient ?? ''}:${t?.amount ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
+function mapPaymentTx(t: any): PaymentTx {
+  return {
+    type: 'PAYMENT',
+    sender: pickString(t, SENDER_KEYS) || '',
+    recipient: pickString(t, RECIPIENT_KEYS) || '',
+    amount:
+      typeof t.amount === 'string'
+        ? t.amount
+        : (t.amount ?? t.amountQort ?? t.amountQORT ?? 0),
+    timestamp: normalizeMs(t.timestamp ?? t.time ?? t.created),
+  };
+}
+
 export function createCoreSearch(fetchJson: FetchJson) {
+  const paymentTxCache = new Map<string, Promise<any[]>>();
+
+  const listPaymentTxsForAddress = async (atAddress: string): Promise<any[]> => {
+    const addr = String(atAddress || '');
+    const addrUpper = addr.toUpperCase();
+    const cached = paymentTxCache.get(addrUpper);
+    if (cached) return cached;
+
+    const p = (async () => {
+      const common = {
+        txType: 'PAYMENT',
+        limit: 1000,
+        reverse: true,
+        confirmationStatus: 'CONFIRMED',
+      };
+
+      // Prefer address-filter query because many nodes ignore sender/recipient params.
+      try {
+        const res = await fetchJson('/transactions/search', {
+          ...common,
+          address: addr,
+        });
+        const items = toArray(res);
+        const filtered = items.filter((t) => involvesAddress(t, addrUpper));
+        // If the node ignores `address`, we'll get non-empty results that don't involve our address.
+        if (items.length === 0 || filtered.length > 0) {
+          return dedupeBySignature(filtered);
+        }
+      } catch {}
+
+      const results: any[] = [];
+
+      // Incoming payments (recipient filter variants)
+      const tryIncoming = async (
+        key: 'recipient' | 'recipientAddress'
+      ): Promise<boolean> => {
+        try {
+          const res = await fetchJson('/transactions/search', {
+            ...common,
+            [key]: addr,
+          });
+          const items = toArray(res);
+          const matched = items.filter(
+            (t) => upper(pickString(t, RECIPIENT_KEYS)) === addrUpper
+          );
+          // If filter is ignored, items will be non-empty and matched will be 0.
+          const applied = items.length === 0 || matched.length > 0;
+          if (applied) results.push(...matched);
+          return applied;
+        } catch {}
+        return false;
+      };
+      const incomingApplied = await tryIncoming('recipient');
+      if (!incomingApplied) await tryIncoming('recipientAddress');
+
+      // Outgoing payments (sender filter variants)
+      const tryOutgoing = async (
+        key: 'sender' | 'senderAddress'
+      ): Promise<boolean> => {
+        try {
+          const res = await fetchJson('/transactions/search', {
+            ...common,
+            [key]: addr,
+          });
+          const items = toArray(res);
+          const matched = items.filter(
+            (t) => upper(pickString(t, SENDER_KEYS)) === addrUpper
+          );
+          const applied = items.length === 0 || matched.length > 0;
+          if (applied) results.push(...matched);
+          return applied;
+        } catch {}
+        return false;
+      };
+      const outgoingApplied = await tryOutgoing('sender');
+      if (!outgoingApplied) await tryOutgoing('senderAddress');
+
+      return dedupeBySignature(results);
+    })();
+
+    paymentTxCache.set(addrUpper, p);
+    return p;
+  };
+
   return {
     /** Returns the AT info JSON (expects creator, dataBytes, etc. depending on node version). */
     async getAtInfo(atAddress: string): Promise<any> {
@@ -12,45 +164,21 @@ export function createCoreSearch(fetchJson: FetchJson) {
     },
     /** Payments sent to the AT. */
     async listIncomingPayments(atAddress: string): Promise<PaymentTx[]> {
-      const res = await fetchJson('/transactions/search', {
-        txType: 'PAYMENT',
-        recipient: atAddress,
-        limit: 1000,
-        reverse: true,
-        confirmationStatus: 'CONFIRMED',
-      });
-      const items = Array.isArray(res?.transactions) ? res.transactions : res;
-      return items.map((t: any) => ({
-        type: 'PAYMENT',
-        sender: t.sender || t.creatorAddress || t.address || t.senderAddress,
-        recipient: t.recipient || t.recipientAddress || atAddress,
-        amount:
-          typeof t.amount === 'string'
-            ? t.amount
-            : (t.amount ?? t.amountQort ?? t.amountQORT ?? 0),
-        timestamp: t.timestamp ?? t.time ?? t.created,
-      }));
+      const addrUpper = String(atAddress || '').toUpperCase();
+      const raw = await listPaymentTxsForAddress(atAddress);
+      return raw
+        .map(mapPaymentTx)
+        .filter(
+          (t) => t.recipient && t.recipient.toUpperCase() === addrUpper
+        );
     },
     /** Payments sent from the AT (payouts). */
     async listOutgoingPayments(atAddress: string): Promise<PaymentTx[]> {
-      const res = await fetchJson('/transactions/search', {
-        txType: 'PAYMENT',
-        sender: atAddress,
-        limit: 1000,
-        reverse: true,
-        confirmationStatus: 'CONFIRMED',
-      });
-      const items = Array.isArray(res?.transactions) ? res.transactions : res;
-      return items.map((t: any) => ({
-        type: 'PAYMENT',
-        sender: t.sender || t.creatorAddress || atAddress,
-        recipient: t.recipient || t.recipientAddress,
-        amount:
-          typeof t.amount === 'string'
-            ? t.amount
-            : (t.amount ?? t.amountQort ?? t.amountQORT ?? 0),
-        timestamp: t.timestamp ?? t.time ?? t.created,
-      }));
+      const addrUpper = String(atAddress || '').toUpperCase();
+      const raw = await listPaymentTxsForAddress(atAddress);
+      return raw
+        .map(mapPaymentTx)
+        .filter((t) => t.sender && t.sender.toUpperCase() === addrUpper);
     },
     /** Creator address for the AT, via /at/{addr}. */
     async getCreator(atAddress: string): Promise<string | undefined> {

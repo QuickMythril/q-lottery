@@ -6,6 +6,7 @@ import {
 import { enrichLottery } from './enrichedAdapter';
 import type { LotteryDerived } from '../../models/augmented';
 import { decodeLotteryDataSegment, atomsToQort } from '../lottery/decoder';
+import type { PaymentTx } from './enrichment';
 
 /** Decode base64 to bytes */
 function fromBase64(b64: string): Uint8Array {
@@ -73,6 +74,32 @@ function parseFirstNumber(text?: string | null): number | undefined {
   const n = Number(m[0]);
   if (!Number.isFinite(n)) return undefined;
   return n;
+}
+
+function normalizeTxTimestampMs(ts: any): number {
+  const n = typeof ts === 'string' ? Number(ts) : ts;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return 0;
+  return n > 1e9 && n < 1e12 ? n * 1000 : n;
+}
+
+function toPaymentTx(raw: any): PaymentTx | null {
+  if (!raw || raw.type !== 'PAYMENT') return null;
+  const sender =
+    raw.sender || raw.creatorAddress || raw.address || raw.senderAddress;
+  const recipient = raw.recipient || raw.recipientAddress || raw.toAddress;
+  if (typeof sender !== 'string' || !sender) return null;
+  if (typeof recipient !== 'string' || !recipient) return null;
+  const amount =
+    typeof raw.amount === 'string'
+      ? raw.amount
+      : (raw.amount ?? raw.amountQort ?? raw.amountQORT ?? 0);
+  return {
+    type: 'PAYMENT',
+    sender,
+    recipient,
+    amount,
+    timestamp: normalizeTxTimestampMs(raw.timestamp ?? raw.time ?? raw.created),
+  };
 }
 
 /** Fallback min entry inference from DEPLOY_AT tags/description. */
@@ -159,7 +186,9 @@ export function createLotteryEnricher(deps: CreateEnricherDeps) {
         ? windowStartMs
         : (info as any)?.creation;
     const startTs: number | undefined =
-      typeof rawStart === 'number' ? (rawStart < 1e12 ? rawStart * 1000 : rawStart) : undefined;
+      typeof rawStart === 'number'
+        ? (rawStart > 1e9 && rawStart < 1e12 ? rawStart * 1000 : rawStart)
+        : undefined;
 
     // End time: prefer explicit absolute timestamp, else start + sleepMinutes
     let endsAtDerived: number | undefined;
@@ -169,13 +198,43 @@ export function createLotteryEnricher(deps: CreateEnricherDeps) {
       endsAtDerived = startTs + sleepMinutes * 60_000;
     }
 
+    // Prefer reusing the address-scoped tx list (DEPLOY_AT + PAYMENT + AT) to avoid
+    // extra /transactions/search calls that some nodes don't filter correctly.
+    const atUpper = atAddress.toUpperCase();
+    const allPayments = (txs || [])
+      .map(toPaymentTx)
+      .filter(Boolean) as PaymentTx[];
+    const incomingPayments = allPayments.filter(
+      (t) => t.recipient.toUpperCase() === atUpper
+    );
+    const outgoingPayments = allPayments.filter(
+      (t) => t.sender.toUpperCase() === atUpper
+    );
+    const atPayouts = (txs || [])
+      .filter(
+        (t: any) =>
+          t?.type === 'AT' && String(t.atAddress || '').toUpperCase() === atUpper
+      )
+      .map((t: any) => ({
+        type: 'AT' as const,
+        atAddress,
+        recipient: t.recipient,
+        amount: t.amount,
+        timestamp: normalizeTxTimestampMs(t.timestamp ?? t.time ?? t.created),
+      }));
+
+    const effectiveWindowStartMs =
+      typeof startTs === 'number' ? startTs : windowStartMs;
+    const effectiveWindowEndMs =
+      typeof endsAtDerived === 'number' ? endsAtDerived : windowEndMs;
+
     // Enrich via core providers and supplement payouts via address search
     const base = await enrichLottery({
       atAddress,
       dataSegment,
       cutoffTimestampMs,
-      windowStartMs,
-      windowEndMs,
+      windowStartMs: effectiveWindowStartMs,
+      windowEndMs: effectiveWindowEndMs,
       userAddress,
       fallbackMinQort: effectiveMin,
       deps: {
@@ -183,22 +242,15 @@ export function createLotteryEnricher(deps: CreateEnricherDeps) {
         getCreator: async () => {
           const fromAddr = depTx?.creatorAddress;
           if (fromAddr) return fromAddr;
-          return core.getCreator(atAddress);
+          return (
+            info?.creator ||
+            info?.creatorAddress ||
+            info?.creatorPublicKeyAddress ||
+            undefined
+          );
         },
-        getIncomingPayments: (a) => core.listIncomingPayments(a),
-        getOutgoingPayments: async (a) => {
-          const coreOut = await core.listOutgoingPayments(a);
-          const atPayouts = (txs || [])
-            .filter((t: any) => t.type === 'AT' && t.atAddress === a)
-            .map((t: any) => ({
-              type: 'AT' as const,
-              atAddress: a,
-              recipient: t.recipient,
-              amount: t.amount,
-              timestamp: t.timestamp,
-            }));
-          return [...coreOut, ...atPayouts] as any;
-        },
+        getIncomingPayments: async () => incomingPayments,
+        getOutgoingPayments: async () => [...outgoingPayments, ...atPayouts],
       },
     });
 
