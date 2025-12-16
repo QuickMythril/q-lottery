@@ -104,13 +104,13 @@ export async function enrichLottery(args: EnrichArgs): Promise<LotteryDerived> {
     deps.getOutgoingPayments(atAddress),
   ]);
 
-  if (typeof entries !== 'number' && typeof minQort === 'number') {
+  if (typeof minQort === 'number') {
     const at = atAddress.toUpperCase();
-    entries = incoming.filter((tx: any) => {
+    const computedEntries = incoming.filter((tx: any) => {
       if (tx.type !== 'PAYMENT') return false;
       if (tx.recipient?.toUpperCase() !== at) return false;
       const amt = typeof tx.amount === 'string' ? Number(tx.amount) : tx.amount;
-      if (!(amt >= minQort!)) return false;
+      if (!(amt >= minQort)) return false;
       const t = tx.timestamp ?? 0;
       if (
         typeof windowStartMs === 'number' &&
@@ -132,6 +132,10 @@ export async function enrichLottery(args: EnrichArgs): Promise<LotteryDerived> {
         return false;
       return true;
     }).length;
+
+    if (typeof entries !== 'number' || (entries === 0 && computedEntries > 0)) {
+      entries = computedEntries;
+    }
   }
 
   const potQort = balance;

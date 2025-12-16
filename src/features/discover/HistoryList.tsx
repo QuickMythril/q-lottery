@@ -154,6 +154,7 @@ export function HistoryList() {
               <LotteryEntriesExpander
                 atAddress={it.atAddress}
                 entryCount={it.entries}
+                minQort={it.minQort}
                 startedAt={it.startedAt}
                 endsAt={it.endsAt}
                 names={names}

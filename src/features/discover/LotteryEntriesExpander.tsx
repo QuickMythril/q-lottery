@@ -29,12 +29,13 @@ type EntriesState =
 export function LotteryEntriesExpander(props: {
   atAddress: string;
   entryCount?: number;
+  minQort?: number;
   startedAt?: number;
   endsAt?: number;
   names: Record<string, string>;
   ensureMany?: (addresses: Array<string | undefined>) => Promise<void>;
 }) {
-  const { atAddress, entryCount, startedAt, endsAt, names, ensureMany } = props;
+  const { atAddress, entryCount, minQort, startedAt, endsAt, names, ensureMany } = props;
   const fetchJsonRaw = useFetchJson();
 
   const jsonFetcher = useMemo(() => {
@@ -77,6 +78,13 @@ export function LotteryEntriesExpander(props: {
           if (!tx.sender) return false;
           if (!Number.isFinite(tx.timestamp) || tx.timestamp <= 0) return false;
           if (!Number.isFinite(tx.amountQort) || tx.amountQort <= 0) return false;
+          if (
+            typeof minQort === 'number' &&
+            Number.isFinite(minQort) &&
+            minQort > 0 &&
+            tx.amountQort < minQort
+          )
+            return false;
           if (startMs && tx.timestamp < startMs) return false;
           if (endMs && tx.timestamp > endMs) return false;
           return true;

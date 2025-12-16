@@ -77,6 +77,29 @@ describe('enrichLottery', () => {
     expect(res.userEntered).toBe(true);
   });
 
+  it('uses qualifying payment count when data entries are 0', async () => {
+    const at = 'QAT';
+    const data = makeDataSegment(0, 1.0);
+    const incoming: PaymentTx[] = [
+      { type: 'PAYMENT', sender: 'QA', recipient: at, amount: 1.0, timestamp: 1000 },
+      { type: 'PAYMENT', sender: 'QB', recipient: at, amount: 2.5, timestamp: 1100 },
+      { type: 'PAYMENT', sender: 'QC', recipient: at, amount: 0.5, timestamp: 1200 },
+    ];
+
+    const res = await enrichLottery({
+      atAddress: at,
+      dataSegment: data,
+      deps: {
+        getBalance: async () => 0,
+        getCreator: async () => undefined,
+        getIncomingPayments: async () => incoming,
+        getOutgoingPayments: async () => [],
+      },
+    });
+
+    expect(res.entries).toBe(2);
+  });
+
   it('handles missing winner gracefully', async () => {
     const at = 'QAT';
     const data = makeDataSegment(0, 1.0);
