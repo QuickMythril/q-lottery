@@ -4,6 +4,7 @@ function pad(n: number) {
 
 export function formatAbsolute(tsMs: number): string {
   const d = new Date(tsMs);
+  if (!Number.isFinite(d.getTime())) return '—';
   const y = d.getFullYear();
   const mo = pad(d.getMonth() + 1);
   const da = pad(d.getDate());
@@ -13,6 +14,7 @@ export function formatAbsolute(tsMs: number): string {
 }
 
 export function formatRelative(tsMs: number): string {
+  if (!Number.isFinite(new Date(tsMs).getTime())) return '—';
   const now = Date.now();
   const delta = Math.round((tsMs - now) / 1000); // seconds
   const past = delta < 0;

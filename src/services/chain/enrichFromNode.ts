@@ -82,6 +82,13 @@ function normalizeTxTimestampMs(ts: any): number {
   return n > 1e9 && n < 1e12 ? n * 1000 : n;
 }
 
+function isValidDateMs(tsMs: number): boolean {
+  if (typeof tsMs !== 'number' || !Number.isFinite(tsMs) || tsMs <= 0)
+    return false;
+  const t = new Date(tsMs).getTime();
+  return Number.isFinite(t);
+}
+
 function toPaymentTx(raw: any): PaymentTx | null {
   if (!raw || raw.type !== 'PAYMENT') return null;
   const sender =
@@ -190,12 +197,29 @@ export function createLotteryEnricher(deps: CreateEnricherDeps) {
         ? (rawStart > 1e9 && rawStart < 1e12 ? rawStart * 1000 : rawStart)
         : undefined;
 
-    // End time: prefer explicit absolute timestamp, else start + sleepMinutes
+    const fromStart: number | undefined =
+      typeof startTs === 'number' &&
+      Number.isFinite(startTs) &&
+      typeof sleepMinutes === 'number' &&
+      Number.isFinite(sleepMinutes) &&
+      sleepMinutes > 0
+        ? startTs + sleepMinutes * 60_000
+        : undefined;
+
+    const explicitPlausible =
+      typeof explicitUntil === 'number' &&
+      Number.isFinite(explicitUntil) &&
+      isValidDateMs(explicitUntil) &&
+      (typeof startTs !== 'number' || explicitUntil >= startTs) &&
+      (typeof fromStart !== 'number' ||
+        Math.abs(explicitUntil - fromStart) <= 48 * 60 * 60 * 1000);
+
+    // End time: prefer explicit absolute timestamp when plausible, else start + sleepMinutes
     let endsAtDerived: number | undefined;
-    if (typeof explicitUntil === 'number' && Number.isFinite(explicitUntil) && explicitUntil > 0) {
+    if (explicitPlausible) {
       endsAtDerived = explicitUntil;
-    } else if (typeof startTs === 'number' && Number.isFinite(startTs) && typeof sleepMinutes === 'number' && sleepMinutes > 0) {
-      endsAtDerived = startTs + sleepMinutes * 60_000;
+    } else if (typeof fromStart === 'number' && isValidDateMs(fromStart)) {
+      endsAtDerived = fromStart;
     }
 
     // Prefer reusing the address-scoped tx list (DEPLOY_AT + PAYMENT + AT) to avoid
