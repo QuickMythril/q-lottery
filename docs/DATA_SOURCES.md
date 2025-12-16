@@ -8,7 +8,7 @@
   - `PAYMENT` → incoming entries (filter to AT address).
 - `/at/{address}` — read `dataBytes*` when available to decode min-entry (u64 index 1).
 - `GET_BALANCE` (qortalRequest) — live pot for active ATs.
-- `GET_ACCOUNT_NAMES` (qortalRequest) — resolve human-readable names; use first entry as primary.
+- `/names/address/{address}` — resolve human-readable names; use first entry as primary (fallback: `GET_ACCOUNT_NAMES` via Hub).
 
 ## Derivation rules
 
