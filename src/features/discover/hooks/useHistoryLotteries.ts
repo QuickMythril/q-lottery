@@ -88,7 +88,6 @@ export function useHistoryLotteries() {
         try {
           const derived = await enrichForUi({
             atAddress: it.atAddress,
-            cutoffTimestampMs: it.endsAt ?? Number.MAX_SAFE_INTEGER,
             allowFetchData: true,
           });
           void ensureName(derived.creatorAddress);
