@@ -36,7 +36,6 @@ export function buildDataBytesBase64Inline(
   words[0] = sleep;
   words[1] = minAtoms;
   words[12] = 96n; // currentAddressByteLength
-  words[16] = 2n; // paymentTxnType = PAYMENT
   // bestDistance seed: 0xFFFF... across 4 u64
   words[23] = 0xffff_ffff_ffff_ffffn;
   words[24] = 0xffff_ffff_ffff_ffffn;

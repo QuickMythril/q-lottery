@@ -14,7 +14,7 @@ const addrCurrentAddressByteLength = 12;
 // const addrLastTxnTimestamp = 13
 // const addrResult = 14
 // const addrTxnType = 15
-const addrPaymentTxnType = 16;
+// NOTE: word 16 is left as 0 in historical deployments (do not pre-seed).
 // const addrPaymentAmount = 17
 // const addrNumberOfEntries = 18
 // const addrCurrentDistance = 19 // +0..+3
@@ -68,9 +68,6 @@ export function buildLotteryDataBytes({
     BigInt(addrCurrentAddressByteLength * VALUE_SIZE)
   );
 
-  // Payment transaction type constant (2)
-  setU64BE(view, addrPaymentTxnType, 2n);
-
   // Best distance seeded to 0xFF.. for four u64 words
   for (let i = 0; i < 4; i++) setU64BE(view, addrBestDistance + i, U64_MAX);
 
@@ -82,6 +79,18 @@ export function buildLotteryDataBytes({
   );
 
   return new Uint8Array(buf);
+}
+
+/** Convenience for the create endpoint. */
+export function buildDataBytesBase64(
+  sleepMinutes: number,
+  minEntryQort: number
+): string {
+  const bytes = buildLotteryDataBytes({
+    sleepMinutes,
+    minimumQort: minEntryQort,
+  });
+  return toBase64(bytes);
 }
 
 export function toBase64(bytes: Uint8Array): string {

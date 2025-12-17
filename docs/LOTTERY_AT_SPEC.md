@@ -16,7 +16,7 @@ This document describes the CIYAM AT data layout and deploy conventions used by 
 | 13     | `lastTxnTimestamp`         | u64   | (init 0)                                   |
 | 14     | `result`                   | u64   | 0=pending, 1=paid, 2=fatal                 |
 | 15     | `txnType`                  | u64   | (init 0)                                   |
-| 16     | `paymentTxnType`           | u64   | **2** (PAYMENT)                            |
+| 16     | `paymentTxnType`           | u64   | **Leave 0** (historical deployments do not pre-seed this) |
 | 17     | `paymentAmount`            | u64   | (init 0)                                   |
 | 18     | `numberOfEntries`          | u64   | (init 0)                                   |
 | 19..22 | `currentDistance`          | 4×u64 | (init 0)                                   |
@@ -25,7 +25,7 @@ This document describes the CIYAM AT data layout and deploy conventions used by 
 | 31     | `zero`                     | u64   | constant 0                                 |
 | 32     | `dataSegmentByteLength`    | u64   | total bytes of data segment                |
 
-All integers are **big‑endian**. Historical code expects `paymentTxnType=2` and `bestDistance` seeded to all F’s.
+All integers are **big‑endian**. `bestDistance` should be seeded to all F’s.
 
 ## Code Bytes
 

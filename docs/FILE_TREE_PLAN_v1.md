@@ -16,14 +16,14 @@ This document inventories the current repository, then outlines all **new** file
 
 ## B) Planned Changes (NEW vs MODIFY)
 
-- **MODIFY** `src/features/lottery/DeployLottery.tsx` — Use env‑first code bytes loader; enforce type="LOTTERY"; dynamic name/tags/description; post‑deploy success view.
-- **MODIFY** `src/lib/lottery/codeSource.ts` — Ensure env override is primary and surfaced to UI banner when missing.
+- **MODIFY** `src/features/lottery/DeployLottery.tsx` — Use bundled code bytes loader; enforce type="LOTTERY"; dynamic name/tags/description; post‑deploy success view.
+- **MODIFY** `src/lib/lottery/codeSource.ts` — Use bundled bytes and surface missing-code banner when misconfigured.
 - **MODIFY** `src/lib/lottery/code.ts` — Keep fallback bytes with SHA‑256 provenance comment; guard for placeholder detection.
 - **MODIFY** `src/lib/lottery/api.ts` — Harden dual parsing and error messages; keep text/plain or JSON compatibility.
 - **MODIFY** `src/lib/qortal/index.ts` — Confirm strict `qortalRequest` usage and typed result normalization.
 - **MODIFY** `src/lib/lottery/dataBytes.ts` — Verify ranges and constants; expose helper to derive default name/tags/description.
 - **MODIFY** `src/types/qortal.d.ts` — Ensure global typing for `qortalRequest` covers Deploy + Payment actions.
-- **NEW** `docs/.env.example` — Document VITE_AT_CREATE_URL and VITE_LOTTERY_CODE_BYTES_BASE64 usage.
+- **NEW** `docs/.env.example` — (Unused) no app-specific env vars.
 - **NEW** `docs/CLEANUP.md` — Track tech‑debt decisions and deferred items post v1.0.
 - **NEW** `vitest.config.ts` — Configure Vitest environment and path aliases.
 - **MODIFY** `package.json` — Add test scripts and devDependencies for Vitest + Typescript types.

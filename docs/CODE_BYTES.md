@@ -1,8 +1,7 @@
 # Supplying real Lottery AT code bytes
 
-Preferred (no rebuild): set env var in `.env.local`:
-VITE_LOTTERY_CODE_BYTES_BASE64=<your base64>
+The app ships with the canonical historical LOTTERY v1.0.0 code bytes bundled in
+`src/lib/lottery/code.ts`. No environment-variable override is used.
 
-Fallback: edit `src/lib/lottery/code.ts` and replace the placeholder constant.
-
-The app reads from env first, then the constant — see `src/lib/lottery/codeSource.ts`.
+If you ever need to update the bundled bytes, edit `src/lib/lottery/code.ts` and
+update `LOTTERY_CODE_BYTES_BASE64` (and its SHA-256 comment).

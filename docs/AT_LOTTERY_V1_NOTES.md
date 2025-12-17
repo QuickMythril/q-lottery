@@ -5,7 +5,7 @@
 - 0: `sleepMinutes`
 - 1: `minimumAmountAtoms` (QORT × 1e8)
 - 12: `currentAddressByteLength = 96`
-- 16: `paymentTxnType = 2` (PAYMENT)
+- 16: `paymentTxnType` (historical deployments leave this as 0; do not pre-seed)
 - 23..26: `bestDistance` seed = 0xFFFF_FFFF_FFFF_FFFF across 4 u64
 - 32: `dataSegmentByteLength` (total)
 

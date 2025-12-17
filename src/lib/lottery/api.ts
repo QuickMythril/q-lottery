@@ -9,8 +9,7 @@ export type CreateATBody = {
   minActivationAmount: number; // atoms
 };
 
-const DEFAULT_CREATE_URL =
-  (import.meta as any).env?.VITE_AT_CREATE_URL || '/at/create';
+const DEFAULT_CREATE_URL = '/at/create';
 
 export async function createCreationBytes(body: CreateATBody): Promise<string> {
   const res = await fetch(DEFAULT_CREATE_URL, {

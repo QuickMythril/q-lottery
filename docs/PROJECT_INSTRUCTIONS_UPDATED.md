@@ -25,7 +25,7 @@ Key architectural decisions
 
 - Bridge: always use global qortalRequest (Q-Fund style). Do NOT access window.parent/window.top.
 - Fetch binding: our HTTP fetcher binds to the Hub’s window fetch to avoid “Illegal invocation” errors in iframes.
-- Code bytes source: src/lib/lottery/codeSource.ts loads VITE_LOTTERY_CODE_BYTES_BASE64 first; else falls back to bundled bytes in src/lib/lottery/code.ts (these are extracted from historical LOTTERY deployments; SHA-256 comment included).
+- Code bytes source: `src/lib/lottery/codeSource.ts` always uses the bundled bytes in `src/lib/lottery/code.ts` (extracted from historical LOTTERY deployments; SHA‑256 comment included).
 - Create endpoint client: src/lib/lottery/api.ts accepts both text/plain and JSON bodies from /at/create (matches Core behavior).
 - Discovery: list active/history by querying Core directly:
   - /transactions/search?txType=DEPLOY_AT&confirmationStatus=CONFIRMED&limit=N&reverse=true → filter aTType === "LOTTERY"
@@ -40,7 +40,7 @@ Key architectural decisions
   - 0: sleepMinutes
   - 1: minimumAmountAtoms (qort\*1e8)
   - 12: currentAddressByteLength (bytes) = 96
-  - 16: paymentTxnType = 2 (PAYMENT)
+  - 16: (leave 0; historical deployments do not pre-seed this word)
   - 23..26: bestDistance = 0xFFFFFFFF_FFFFFFFF seeded across four u64
   - 32: dataSegmentByteLength = total bytes of the data segment
     (Other fields zero-initialized for LotteryAT; see docs/LOTTERY_AT_SPEC.md)
@@ -58,8 +58,7 @@ Dev/Build/Deploy notes
 
 - Hub Dev Mode: the Hub injects qortalRequest. No extra toggles needed.
 - Env:
-  - VITE_AT_CREATE_URL=/at/create (default; Core-compatible or helper)
-  - VITE_LOTTERY_CODE_BYTES_BASE64=<base64> (optional; overrides bundled bytes)
+  - No app-specific environment variables are used.
 - TypeScript:
   - src/global.d.ts declares qortalRequest.
   - src/lib/qortal/index.ts exposes deployAT, getUserAccount, getNodeInfo, waitForQortal, qortal.
@@ -106,7 +105,7 @@ Common pitfalls
 
 Definition of Done (MVP)
 
-- Real LOTTERY codeBytes configured (env or bundled).
+- Real LOTTERY codeBytes configured (bundled).
 - Create→Deploy works in Hub Dev; Hub modal shows; deploy succeeds.
 - Post-deploy shows AT address & meta.
 - Tests pass locally (dataBytes, createApi, deploy, adapters, code bytes check).

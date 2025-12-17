@@ -22,6 +22,8 @@ describe('buildLotteryDataBytes', () => {
     expect(out.length % VALUE_SIZE).toBe(0);
     expect(readU64BE(out, addrSleepMinutes)).toBe(1440n);
     expect(readU64BE(out, addrMinimumAmount)).toBe(qortToAtoms(2.5));
+    // Historical deployments leave word 16 at 0; pre-seeding it breaks winner selection.
+    expect(readU64BE(out, 16 /* word index */)).toBe(0n);
     expect(readU64BE(out, addrDataSegmentByteLength)).toBe(BigInt(out.length));
   });
 

@@ -37,10 +37,7 @@ export async function createAtCompat(
   }
 
   // 2) Fallback: raw fetch to Core-compatible endpoint
-  const url =
-    (typeof import.meta !== 'undefined' &&
-      (import.meta as any).env?.VITE_AT_CREATE_URL) ||
-    '/at/create';
+  const url = '/at/create';
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

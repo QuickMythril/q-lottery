@@ -102,7 +102,7 @@ Build & Tooling: Q-Lottery uses a modern frontend tooling stack. Vite is configu
 
 TypeScript Configuration: Although we didn’t see the full tsconfig.json, the codebase uses TypeScript’s features (interfaces, types, global.d.ts for global types like qortalRequest). The project likely has separate tsconfig for the app and possibly for tests or node (as hinted by the ESLint config and template). The use of Vitest with a vitest.config.ts[85][86] means testing respects the same module resolution and can use path aliases if any. The TS version is ~5.7, very up-to-date[87], ensuring compatibility with latest language features.
 
-Environment Variables: Vite’s env system is used for configurable endpoints. The app defines VITE_AT_CREATE_URL (defaults to /at/create on the node)[89]. Code bytes are bundled; no env override is used.
+Environment Variables: No app-specific environment variables are used. The app posts to `/at/create` and uses bundled code bytes.
 
 Dependencies: The choice of libraries is appropriate for the app’s needs: - React & React-DOM 19 – as noted, very modern. React 19 brings improvements but ensure all other libs support it. - Material-UI v7 – offers robust UI components. - Jotai – a lightweight state management library. It’s included[91] but interestingly, we did not see obvious usage in the code excerpts. Possibly it’s used for some global state (maybe for managing toast state or sharing data between components without prop drilling). If it’s not being heavily used, it’s still a fine addition (small footprint and can simplify state). - qapp-core – likely a Qortal-specific helper library. This is a smart inclusion if it provides common utilities for Qortal apps (though we didn’t explicitly see its usage, it might handle things like connecting to the Hub or common request patterns). - i18next – for translations, which is forward-looking as mentioned. - react-router-dom v7 – presumably for navigation. If the app will expand beyond a single page (maybe to a dedicated page for lottery details), React Router will be useful. Currently, it seems the app is mostly a single view with conditional rendering, but having Router available is good for scalability.
 
@@ -112,7 +112,7 @@ Build Modernity & Stability: The build system (Vite) is very modern and generall
 
 The project also includes Prettier 3 and ESLint 9, which are cutting-edge. These should make development pleasant (auto-format on save, etc.) and the risk is minimal aside from any minor config changes needed when these tools update. The .prettierrc exists (found in search results) to enforce code style.
 
-Dev Experience: A few commendable points: - A .env.example is provided[88] to help new developers set up quickly. - Scripts for formatting/linting means the code style remains consistent across contributions. - The presence of a CHANGELOG or similar (we saw CHANGELOG.md in search) implies they track changes, which is great for stability and clarity between versions.
+Dev Experience: A few commendable points: - Scripts for formatting/linting means the code style remains consistent across contributions. - The presence of a CHANGELOG or similar (we saw CHANGELOG.md in search) implies they track changes, which is great for stability and clarity between versions.
 
 Recommendation for Build/Config:
 
