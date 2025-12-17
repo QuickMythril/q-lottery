@@ -55,6 +55,13 @@ export function LotteryEntriesExpander(props: {
   const [expanded, setExpanded] = useState(false);
   const [state, setState] = useState<EntriesState>({ status: 'idle' });
 
+  const displayCount =
+    state.status === 'loaded'
+      ? state.items.length
+      : typeof entryCount === 'number' && Number.isFinite(entryCount)
+        ? entryCount
+        : undefined;
+
   const load = useCallback(async () => {
     if (!atAddress) return;
     if (state.status === 'loading' || state.status === 'loaded') return;
@@ -111,9 +118,7 @@ export function LotteryEntriesExpander(props: {
       <Stack direction="row" spacing={0.5} alignItems="center">
         <span>
           Entries:{' '}
-          {typeof entryCount === 'number' && Number.isFinite(entryCount)
-            ? entryCount
-            : '—'}
+          {typeof displayCount === 'number' ? displayCount : '—'}
         </span>
         <Tooltip title={expanded ? 'Collapse entries' : 'Expand entries'}>
           <IconButton
